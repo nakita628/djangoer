@@ -303,10 +303,19 @@ def _dbml_enum_values(values: list[dict[str, Any]]) -> list[str]:
     return lines
 
 
+def _dbml_expression(sql: str) -> str:
+    """SQL as DBML takes an expression: between backticks. MySQL quotes its names with
+    backticks too, which would end the expression at the first name: those are written in
+    double quotes, as the other databases quote them."""
+    names = re.sub(r"`((?:[^`]|``)*)`", lambda name: '"' + name[1].replace("``", "`") + '"', sql)
+    # A backtick left over (one inside a name) would still end the expression.
+    return "`" + names.replace("`", "'") + "`"
+
+
 def _dbml_index(model: dict[str, Any], index: dict[str, Any]) -> str:  # noqa: C901
     """An index of a table's `indexes` block: its columns and its expressions, in backticks."""
     parts = [_column_of(model, name) for name in index["fields"]]
-    parts += [f"`{expression}`" for expression in index["expressions"]]
+    parts += [_dbml_expression(expression) for expression in index["expressions"]]
     settings = ["unique"] if index["type"] == "unique" else []
     # DBML names two methods; the others (gin, brin, hnsw…) go in the note.
     if index["method"] in ("btree", "hash"):
@@ -370,7 +379,7 @@ def _dbml_default(field: dict[str, Any]) -> str | None:  # noqa: PLR0911
             return db_default.lower()
         if re.fullmatch(r"'(?:[^']|'')*'", db_default):
             return _dbml_string(db_default[1:-1].replace("''", "'"))
-        return f"`{db_default}`"
+        return _dbml_expression(db_default)
     default = field["default"]
     if default is None or default == "autoincrement()":
         return None
@@ -539,7 +548,7 @@ def dbml(schema: dict[str, Any]) -> str:  # noqa: C901
         if model["checks"]:
             lines += ["", "  checks {"]
             lines += [
-                f"    `{check['expression']}` [name: {_dbml_string(check['name'])}]"
+                f"    {_dbml_expression(check['expression'])} [name: {_dbml_string(check['name'])}]"
                 for check in model["checks"]
             ]
             lines.append("  }")

@@ -1095,3 +1095,27 @@ def test_docs_on_mysql_assume_a_server_when_it_cannot_be_asked(mysql):
     assert "mysql_server_data" not in vars(connection)
     assert "data_types" not in vars(connection)
     assert connection.connection is None
+
+
+def test_nothing_written_depends_on_where_an_object_is_in_memory():
+    schema = kinds()
+    team = next(model for model in schema["models"] if model["name"] == "Team")
+    fields = {field["name"]: field for field in team["fields"]}
+    # An object that is called for the default is named by its class, as a function is by its name.
+    assert fields["key"]["default"] == "KeyGenerator()"
+    # A help text that is a function has no text to show.
+    assert fields["host"]["documentation"] is None
+    written = [er.dbml(schema), er.mermaid(schema), markdown.render(schema, sql="", diagram=None)]
+    assert not any(" at 0x" in text for text in written)
+
+
+def test_on_mysql_an_expression_keeps_the_dbml_and_the_markdown_whole(mysql):
+    schema = export.schema_for(mysql, ROOT, everything=False)
+    text = er.dbml(schema)
+    # MySQL quotes a name with backticks, which DBML ends an expression at: in double quotes.
+    assert "(`LOWER(\"code\")`) [unique, name: 'event_code_lower_unique']" in text
+    assert "`\"amount\" >= 0` [name: 'price_not_negative']" in text
+    docs = markdown.render(schema, sql="", diagram=None)
+    # A code span that holds backticks is fenced by two.
+    assert "- unique `event_code_lower_unique` on `` LOWER(`code`) ``" in docs
+    assert "- `price_not_negative`: `` `amount` >= 0 ``" in docs
