@@ -8,6 +8,7 @@ column, what a row carries) and the object ``author`` (the relation, what the OR
 from __future__ import annotations
 
 import enum
+import functools
 import inspect
 import re
 import sysconfig
@@ -23,6 +24,7 @@ from django.db.models import F, Q
 from django.db.models.fields import NOT_PROVIDED
 from django.db.models.fields.related import ForeignObjectRel
 from django.db.models.sql import Query
+from django.utils.functional import Promise
 
 from .assumed import offline, without_server
 
@@ -87,12 +89,22 @@ def names() -> Names:
     return Names(studio_models())
 
 
+# Where an object is in memory, as the default `repr()` ends: `<… object at 0x7f…>`.
+ADDRESS = re.compile(r" at 0x[0-9a-fA-F]+")
+
+
 def _repr(value: Any) -> str:
+    """A value as models.py would write it. What can be called is named, never shown by its
+    `repr()`: that ends with where the object is in memory, which changes on every run."""
     if inspect.isclass(value) or inspect.isfunction(value) or inspect.isbuiltin(value):
-        return getattr(value, "__qualname__", repr(value))
-    if callable(value) and hasattr(value, "__qualname__"):
-        return value.__qualname__
-    return repr(value)
+        return getattr(value, "__qualname__", ADDRESS.sub("", repr(value)))
+    if isinstance(value, functools.partial):
+        return _repr(value.func)
+    if callable(value):
+        # An instance with `__call__` (a key generator) is named by its class, as a function
+        # is by its name.
+        return getattr(value, "__qualname__", type(value).__qualname__)
+    return ADDRESS.sub("", repr(value))
 
 
 def _default(field: models.Field) -> str | None:
@@ -139,8 +151,14 @@ def _generated(field: models.Field, alias: str) -> str | None:
 def _comments(*texts: object) -> str | None:
     """What describes a column or a table, each text once: the comment the database keeps
     (`db_comment`, `db_table_comment`) first, then the one of the code."""
-    seen = [str(text).strip() for text in texts if text and str(text).strip()]
+    seen = [str(text).strip() for text in texts if _is_text(text) and str(text).strip()]
     return " — ".join(dict.fromkeys(seen)) or None
+
+
+def _is_text(value: object) -> bool:
+    """Whether a `help_text` is one to print: a string, or the lazy one of a translation. A
+    function given in its place (to be called by a form) has only its `repr()` to show."""
+    return isinstance(value, (str, Promise))
 
 
 def _attributes(field: models.Field) -> list[str]:

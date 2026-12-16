@@ -131,7 +131,16 @@ def _cell(text: str | None) -> str:
 
 
 def _code(text: str | None) -> str:
-    return f"`{_cell(text)}`" if text else ""
+    """Text as a code span. One that holds backticks (MySQL quotes its names with them) is
+    fenced by more of them than its longest run, with a space where it begins or ends with one."""
+    if not text:
+        return ""
+    cell = _cell(text)
+    runs = re.findall(r"`+", cell)
+    if not runs:
+        return f"`{cell}`"
+    fence = "`" * (max(map(len, runs)) + 1)
+    return f"{fence} {cell} {fence}"
 
 
 def _keys(model: dict[str, Any], field: dict[str, Any], unconstrained: set[str]) -> str:

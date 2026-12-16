@@ -38,9 +38,27 @@ class OpenShop(Shop):
         proxy = True
 
 
+def host_help():
+    return "The host the team's jobs run on"
+
+
+class KeyGenerator:
+    """A default that is an object to call, not a function: it has no name of its own."""
+
+    def __init__(self, length: int):
+        self.length = length
+
+    def __call__(self) -> str:
+        return "0" * self.length
+
+
 class Team(models.Model):
     # A help text of several lines, with a quote: DBML writes it between three quotes.
     name = models.CharField(max_length=50, help_text="The team's name.\n0: no name yet.")
+    # A help text that is a function, and a default that is an object: neither has a text of
+    # its own, and the `repr()` of each ends with where it is in memory.
+    host = models.CharField(max_length=100, default="", help_text=host_help)
+    key = models.CharField(max_length=64, default=KeyGenerator(64))
 
     class Meta:
         app_label = "kinds"
