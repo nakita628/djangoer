@@ -303,7 +303,7 @@ def _dbml_enum_values(values: list[dict[str, Any]]) -> list[str]:
     return lines
 
 
-def _dbml_index(model: dict[str, Any], index: dict[str, Any]) -> str:
+def _dbml_index(model: dict[str, Any], index: dict[str, Any]) -> str:  # noqa: C901
     """An index of a table's `indexes` block: its columns and its expressions, in backticks."""
     parts = [_column_of(model, name) for name in index["fields"]]
     parts += [f"`{expression}`" for expression in index["expressions"]]
@@ -359,7 +359,7 @@ def _dbml_through(relation: dict[str, Any], tables: dict[str, dict[str, Any]]) -
     return ["\n".join(lines), *refs]
 
 
-def _dbml_default(field: dict[str, Any]) -> str | None:
+def _dbml_default(field: dict[str, Any]) -> str | None:  # noqa: PLR0911
     """The default of a column: the database's own (`db_default`, as SQL) first, else the one
     Python gives a new row."""
     db_default = field["dbDefault"]
@@ -512,7 +512,7 @@ def _generic_notes(schema: dict[str, Any]) -> dict[tuple[str, str], str]:
     return notes
 
 
-def dbml(schema: dict[str, Any]) -> str:
+def dbml(schema: dict[str, Any]) -> str:  # noqa: C901
     """A DBML document: enums, tables with their indexes and notes, then the references."""
     tables = _tables(schema)
     generic = _generic_notes(schema)

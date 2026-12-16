@@ -19,13 +19,17 @@ const OUT_DIR = path.resolve(import.meta.dirname, '../djangoer/src/djangoer/stud
 const API_TARGET = process.env.DJANGOER_STUDIO_API ?? 'http://127.0.0.1:5555'
 
 const MONACO_CHUNK = 'monaco'
+// er-chart in the browser is one WebAssembly module carried inside its JavaScript: the pages that
+// draw the ER diagram load it, and there is nothing in it to split.
+const ER_CHART_CHUNK = 'er-chart'
+const WHOLE_CHUNKS = new Set([MONACO_CHUNK, ER_CHART_CHUNK])
 
 /** The size past which a chunk slows the first visit to a page down (Vite's default). */
 const CHUNK_SIZE_LIMIT = 500 * 1024
 
 /**
- * The build's chunk size warning for every chunk but the Monaco core, which is as large as it is
- * and loads only with the editor pages.
+ * The build's chunk size warning for every chunk but the Monaco core and er-chart, which are as
+ * large as they are and load only with the pages that use them.
  */
 function chunkSizeWarning(): Plugin {
   return {
@@ -33,7 +37,7 @@ function chunkSizeWarning(): Plugin {
     apply: 'build',
     generateBundle(_options, bundle) {
       for (const chunk of Object.values(bundle)) {
-        if (chunk.type !== 'chunk' || chunk.name === MONACO_CHUNK) continue
+        if (chunk.type !== 'chunk' || WHOLE_CHUNKS.has(chunk.name)) continue
         const size = Buffer.byteLength(chunk.code)
         if (size > CHUNK_SIZE_LIMIT) {
           this.warn(
@@ -74,20 +78,26 @@ export default defineConfig({
     emptyOutDir: true,
     // Monaco's own warning is replaced by the plugin above, which keeps it for every other chunk.
     chunkSizeWarningLimit: Number.POSITIVE_INFINITY,
+    // er-chart's WebAssembly build is loaded with a top-level `await`.
+    target: 'es2022',
     rolldownOptions: {
       output: {
         codeSplitting: {
           // The Monaco core in one chunk of a known name: the editor pages load it, nothing else
           // does, and it cannot be cut further — its services register themselves in module
           // order, and split across chunks the editor fails to start (`serviceIds` of undefined).
-          groups: [{ name: MONACO_CHUNK, test: /node_modules[\\/]monaco-editor[\\/]/u }],
+          groups: [
+            { name: MONACO_CHUNK, test: /node_modules[\\/]monaco-editor[\\/]/u },
+            { name: ER_CHART_CHUNK, test: /node_modules[\\/]er-chart[\\/]/u },
+          ],
         },
       },
     },
   },
   test: {
     root: import.meta.dirname,
-    include: ['src/**/*.test.ts'],
+    // The client's own tests, and the tests of the lint rules (lint/rules.test.js).
+    include: ['src/**/*.test.ts', 'lint/**/*.test.js'],
     exclude: ['**/node_modules/**'],
   },
 })

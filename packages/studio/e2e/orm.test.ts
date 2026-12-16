@@ -18,7 +18,8 @@ test('a query runs and shows its value with the SQL it sent', async ({ page }) =
   await page.keyboard.press('Escape')
   await page.keyboard.press('Control+Enter')
   await expect(page.getByText('one value')).toBeVisible()
-  const sql = page.getByRole('region', { name: 'SQL the query sent' })
+  await page.getByRole('tab', { name: 'SQL · 1' }).click()
+  const sql = page.getByRole('main')
   await expect(sql).toContainText('SELECT COUNT(*)')
   await expect(sql).toContainText('"blog_post"."status"')
 })
@@ -32,8 +33,8 @@ test.describe('a query that raises', () => {
     await page.keyboard.type('Author.objects.get(pk=999)', { delay: 10 })
     await page.keyboard.press('Escape')
     await page.keyboard.press('Control+Enter')
-    await expect(page.locator('.error-box').first()).toHaveText(
-      'DoesNotExist: Author matching query does not exist.',
-    )
+    await expect(
+      page.getByText('DoesNotExist: Author matching query does not exist.').first(),
+    ).toBeVisible()
   })
 })

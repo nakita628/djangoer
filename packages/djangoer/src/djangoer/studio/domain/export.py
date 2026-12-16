@@ -3,7 +3,6 @@ docs as a directory."""
 
 from __future__ import annotations
 
-import importlib
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +10,7 @@ from returns.result import Failure, Result, Success
 
 from ..errors import ExportError
 from ..inputs import ExportFile
-from . import er, markdown, svg
+from . import chart, er, markdown
 from .schema import build_schema, names
 
 # The directory of the docs that holds a diagram per model.
@@ -24,30 +23,18 @@ def schema_for(alias: str, root: Path, *, everything: bool) -> dict[str, Any]:
     return er.scoped(build_schema(alias, root), everything=everything)
 
 
-def png(document: str) -> Result[bytes, ExportError]:
-    """An SVG document as a PNG. The rasteriser is an optional dependency: `djangoer[png]`."""
-    try:
-        resvg = importlib.import_module("resvg_py")
-    except ImportError:
-        return Failure(
-            ExportError(
-                'A PNG needs the resvg-py package: pip install "djangoer[png]" '
-                "(the SVG can be written without it)."
-            )
-        )
-    return Success(bytes(resvg.svg_to_bytes(svg_string=document)))
-
-
 def render_er(
     schema: dict[str, Any],
     suffix: str,
     *,
-    enum_rows: int | None = svg.ENUM_ROWS,
+    enum_rows: int | None = chart.ENUM_ROWS,
     enums: bool = True,
+    wire_style: chart.WireStyle = "curved",
 ) -> Result[bytes, ExportError]:
     """The ER diagram of a schema in the format of a file extension. In the SVG and the PNG,
-    `enum_rows` is how many values an enum's card shows (None for all of them), and without
-    `enums` there is no enum card."""
+    `enum_rows` is how many values an enum's card shows (None for all of them), without `enums`
+    there is no enum card, and `wire_style` is how the wires run."""
+    drawing = {"enum_rows": enum_rows, "enums": enums, "wire_style": wire_style}
     match suffix.lower():
         case ".md":
             text = f"```mermaid\n{er.mermaid(schema)}```\n"
@@ -55,9 +42,9 @@ def render_er(
         case ".dbml":
             return Success(er.dbml(schema).encode())
         case ".svg":
-            return Success(svg.render(schema, enum_rows=enum_rows, enums=enums).encode())
+            return Success(chart.svg(schema, **drawing).encode())
         case ".png":
-            return png(svg.render(schema, enum_rows=enum_rows, enums=enums))
+            return Success(chart.png(schema, **drawing))
         case other:
             wanted = ", ".join(FORMATS)
             return Failure(
@@ -69,21 +56,22 @@ def render_docs(
     alias: str,
     schema: dict[str, Any],
     *,
-    enum_rows: int | None = svg.ENUM_ROWS,
+    enum_rows: int | None = chart.ENUM_ROWS,
     enums: bool = True,
+    wire_style: chart.WireStyle = "curved",
 ) -> dict[str, bytes]:
     """The docs of a schema as the files of a directory: README.md, the diagram it opens with
     (er.svg), and one diagram per model with a relation (tables/<Model>.svg: the model and the
     models it joins), shown in the model's section."""
+    drawing = {"enum_rows": enum_rows, "enums": enums, "wire_style": wire_style}
     sql = markdown.create_sql(schema, names(), alias)
     tables = {name: f"{TABLES}/{name}.svg" for name in er.related(schema)}
     files = {
         "README.md": markdown.render(schema, sql=sql, diagram="er.svg", tables=tables).encode(),
-        "er.svg": svg.render(schema, enum_rows=enum_rows, enums=enums).encode(),
+        "er.svg": chart.svg(schema, **drawing).encode(),
     }
     for name, path in tables.items():
-        part = er.neighborhood(schema, name)
-        files[path] = svg.render(part, enum_rows=enum_rows, enums=enums, center=name).encode()
+        files[path] = chart.svg(er.neighborhood(schema, name), **drawing).encode()
     return files
 
 

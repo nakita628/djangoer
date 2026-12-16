@@ -10,14 +10,22 @@
     "fix": "vp fmt && pnpm -F @djangoer/studio exec vp lint --fix",
     "fmt": "vp fmt",
     "fmt:check": "vp fmt --check",
-    "lint": "pnpm -F @djangoer/studio lint && pnpm knip",
+    "lint": "pnpm -F @djangoer/studio lint && pnpm lint:md && pnpm lint:text && pnpm lint:spell && pnpm lint:links && pnpm knip",
+    "lint:md": "markdownlint-cli2",
+    "lint:text": "textlint '**/*.md'",
+    "lint:spell": "cspell --no-progress .",
+    "lint:links": "node lint/links.mjs",
     "knip": "knip --treat-config-hints-as-errors",
     "test": "pnpm -F @djangoer/studio test",
     "test:e2e": "pnpm -F @djangoer/studio test:e2e",
     "generate": "pnpm -F @djangoer/studio generate"
   },
   "devDependencies": {
-    "knip": "^6.45.1"
+    "cspell": "^10.7.0",
+    "knip": "^6.45.1",
+    "markdownlint-cli2": "^0.24.2",
+    "textlint": "^15.8.0",
+    "textlint-rule-terminology": "^5.2.16"
   },
   "packageManager": "pnpm@11.7.0"
 }

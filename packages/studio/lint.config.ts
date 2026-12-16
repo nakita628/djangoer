@@ -17,21 +17,11 @@ const CEILINGS: {
     readonly dependencies?: number
   }
 } = {
-  'src/studio/client/components/data-grid.tsx': { function: 403, file: 688 },
-  'src/studio/client/components/details-panel.tsx': { function: 120 },
-  'src/studio/client/components/fields-table.tsx': { function: 125 },
-  'src/studio/client/components/model-node.tsx': { function: 130 },
-  'src/studio/client/components/result-table.tsx': { function: 140 },
-  'src/studio/client/features/client/client-view.tsx': { function: 293, dependencies: 17 },
-  'src/studio/client/features/client/result-pane.tsx': { function: 169 },
-  'src/studio/client/features/data/model-view.tsx': { function: 377, file: 463, dependencies: 20 },
+  'src/studio/client/features/client/client-view.tsx': { function: 291, dependencies: 17 },
+  'src/studio/client/features/data/model-view.tsx': { function: 214, dependencies: 14 },
   'src/studio/client/features/editor/source-view.tsx': { function: 215, dependencies: 20 },
-  'src/studio/client/features/palette/palette.tsx': { function: 186 },
-  'src/studio/client/features/schema/schema-view.tsx': { function: 215, dependencies: 14 },
-  'src/studio/client/features/sidebar/sidebar.tsx': { function: 147 },
+  'src/studio/client/features/schema/schema-view.tsx': { function: 110 },
   'src/studio/client/features/sql/columns-view.tsx': { function: 125 },
-  'src/studio/client/features/sql/flow-view.tsx': { function: 108 },
-  'src/studio/client/features/sql/sql-editor.tsx': { function: 126 },
   'src/studio/client/features/sql/sql-view.tsx': { function: 266, dependencies: 20 },
 }
 
@@ -68,12 +58,17 @@ export const lint: Lint = {
     'src/studio/client/routeTree.gen.ts',
     // An ambient wildcard module (Vite's `?worker`) has to be a script file, which import/unambiguous rejects.
     'src/studio/client/vite-env.d.ts',
+    // The lint rules themselves: plain JS that walks the AST imperatively (lint/rules.test.js
+    // runs them).
+    'lint/**',
   ],
   // Setting `plugins` replaces oxlint's default list — restate the defaults, then add import,
   // and jest for the tests: its rules read `describe` / `it` / `expect` by name, which is how
   // the tests call them through `vite-plus/test` (the vitest plugin only knows them imported
   // from `vitest`).
   plugins: ['typescript', 'unicorn', 'oxc', 'import', 'promise', 'node', 'jsdoc', 'jest'],
+  // Djangoer's own rules (lint/custom.js): what a glob cannot say, read from the code itself.
+  jsPlugins: ['./lint/custom.js'],
   // The repository conventions that a glob cannot express (Effect.gen shape, schema
   // documentation, naming); see lint/custom.js for the rule list.
   options: {
@@ -729,6 +724,35 @@ export const lint: Lint = {
       rules: {
         // Vite never exposes `process` to the browser bundle.
         'no-restricted-globals': ['error', 'process'],
+        // ---- Djangoer's own rules (lint/custom.js and its neighbours, each with its why) ----
+        'custom/no-utils-module': 'error',
+        'custom/no-let': 'error',
+        'custom/no-array-mutation': 'error',
+        'custom/no-property-assignment': 'error',
+        'custom/require-as-const': 'error',
+        'custom/no-escaped-backtick-in-comment': 'error',
+        'custom/no-lookup-in-loop': 'error',
+        'custom/no-accumulator-copy': 'error',
+        'custom/no-invariant-construction': 'error',
+        'custom/require-tsdoc': 'error',
+        'custom/front-no-fetch': 'error',
+        'custom/front-no-interactive-nesting': 'error',
+        'custom/front-hover-only-visibility': 'error',
+        // The features a feature is built on: every page that shows the diagram takes it from
+        // `schema`, the ORM page's editor is set up as the source page's is, and the shell is
+        // the frame around the sidebar and the palette. A route composes the rest.
+        'custom/front-no-cross-feature': [
+          'error',
+          {
+            allow: {
+              client: ['schema', 'editor'],
+              data: ['schema'],
+              editor: ['schema'],
+              shell: ['palette', 'sidebar'],
+              sql: ['schema'],
+            },
+          },
+        ],
         // The automatic JSX runtime does not import React.
         'react/react-in-jsx-scope': 'off',
         // The hooks contract: rules-of-hooks is pedantic, so it does nothing unless named.
@@ -773,60 +797,6 @@ export const lint: Lint = {
             ],
           },
         ],
-      },
-    },
-    {
-      // The ER diagram renderer is shared by the generator (PNG output) and the studio client
-      // (export): pure layout and SVG text, with the resvg rasteriser as its only Node-side.
-      files: ['src/diagram/**'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            paths: [
-              { name: 'node:fs', message: 'file I/O belongs in src/file' },
-              { name: 'node:fs/promises', message: 'file I/O belongs in src/file' },
-            ],
-            patterns: [
-              {
-                regex:
-                  '^(\\.\\./)+(bin|cli|core|emit|format|file|generator|helper|utils|studio/client|studio/server)(/.*)?$',
-                message:
-                  'diagram is pure: it only takes the contract types from studio/server/routes',
-                allowTypeImports: true,
-              },
-            ],
-          },
-        ],
-      },
-    },
-    {
-      // The shapes and measures of the ER diagram, shared by the renderer, the generator and
-      // Studio's canvas: they read none of those, so any of them can read these. The constants
-      // may name a shape; the shapes take only React Flow's, for the canvas's nodes and edges.
-      files: ['src/types/**', 'src/constants/**'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            patterns: [
-              {
-                group: ['../**', '!../types/**'],
-                message:
-                  'types and constants are shared leaves: they import nothing of the project but the types',
-              },
-            ],
-          },
-        ],
-      },
-    },
-    {
-      // A cell editor is focused when the user activates it, not on page load; the rule is
-      // about the latter.
-      files: ['src/studio/client/components/data-grid.tsx'],
-      plugins: ['jsx-a11y'],
-      rules: {
-        'jsx-a11y/no-autofocus': 'off',
       },
     },
     {

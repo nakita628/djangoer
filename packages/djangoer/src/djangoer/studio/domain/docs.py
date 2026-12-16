@@ -75,7 +75,7 @@ def _operations(model: type[models.Model], name: str) -> list[dict[str, Any]]:
         else (f'{text.name}="..."' if text is not None else "...")
     )
 
-    def lookup_input(required_: bool = False) -> list[dict[str, Any]]:
+    def lookup_input(*, required_: bool = False) -> list[dict[str, Any]]:
         return [
             {
                 "name": "**lookups",
@@ -123,7 +123,7 @@ def _operations(model: type[models.Model], name: str) -> list[dict[str, Any]]:
             "name": "get",
             "description": f"Exactly one {name}: DoesNotExist when none matches, MultipleObjectsReturned when several do",
             "usage": f"# Get one {name}\n{path}.get(pk=1)",
-            "inputs": lookup_input(True),
+            "inputs": lookup_input(required_=True),
             "output": output(name),
         },
         {
@@ -146,7 +146,7 @@ def _operations(model: type[models.Model], name: str) -> list[dict[str, Any]]:
             "usage": (
                 f"# Get one {name}, or create it\n{path}.get_or_create({first_set}, defaults={{}})"
             ),
-            "inputs": lookup_input(True),
+            "inputs": lookup_input(required_=True),
             "output": output(name),
         },
         {

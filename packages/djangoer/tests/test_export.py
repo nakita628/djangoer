@@ -4,7 +4,6 @@ import os
 import subprocess
 import sys
 from argparse import Namespace
-from itertools import pairwise
 from pathlib import Path
 
 import django
@@ -14,7 +13,7 @@ from django.db import connections
 from returns.result import Failure, Success
 
 from djangoer import cli
-from djangoer.studio.domain import er, export, markdown, svg
+from djangoer.studio.domain import chart, er, export, markdown
 from djangoer.studio.domain.schema import names
 
 ROOT = Path(__file__).parent
@@ -129,12 +128,16 @@ def test_dbml():
     ) in text
 
 
-def test_svg_places_every_model_and_draws_no_line_through_a_card():
-    cards = svg.layout(shop())
-    assert set(cards) == {"Customer", "Product", "Order", "enum:ProductKind"}
-    # Order refers to Customer, so it is one column to its right.
-    assert cards["Order"].x > cards["Customer"].x
-    document = svg.render(shop())
+def card(drawn, name: str):
+    """A model or an enum of a diagram as er-chart is handed it."""
+    return next(block for block in [*drawn["models"], *drawn["enums"]] if block["name"] == name)
+
+
+def test_svg_draws_every_model_and_relation():
+    drawn = chart.diagram(shop())
+    assert [model["name"] for model in drawn["models"]] == ["Customer", "Product", "Order"]
+    assert [enum["name"] for enum in drawn["enums"]] == ["ProductKind"]
+    document = chart.svg(shop())
     assert document.startswith("<svg ")
     assert document.count('class="model-node"') == 3
     assert document.count('class="relation-edge"') == 2
@@ -146,6 +149,7 @@ def test_er_by_extension():
     assert isinstance(export.render_er(schema, ".md"), Success)
     assert export.render_er(schema, ".dbml").unwrap().startswith(b"Enum ProductKind")
     assert export.render_er(schema, ".svg").unwrap().startswith(b"<svg ")
+    assert export.render_er(schema, ".png").unwrap().startswith(b"\x89PNG")
     unknown = export.render_er(schema, ".txt")
     assert isinstance(unknown, Failure)
     assert 'No ER format for ".txt"' in str(unknown.failure())
@@ -176,6 +180,7 @@ def test_the_commands_write_the_files(tmp_path, capsys):
         all=False,
         enum_values=12,
         enums=True,
+        wire_style="curved",
         output=[
             str(tmp_path / "er.md"),
             str(tmp_path / "out" / "schema.dbml"),
@@ -189,7 +194,12 @@ def test_the_commands_write_the_files(tmp_path, capsys):
     assert not (tmp_path / "er.gif").exists()
     assert 'No ER format for ".gif"' in capsys.readouterr().err
     docs = Namespace(
-        database="default", all=False, enum_values=12, enums=True, output=str(tmp_path / "docs")
+        database="default",
+        all=False,
+        enum_values=12,
+        enums=True,
+        wire_style="curved",
+        output=str(tmp_path / "docs"),
     )
     assert cli.write_docs(docs) == 0
     assert (tmp_path / "docs" / "README.md").is_file()
@@ -311,9 +321,9 @@ def test_svg_is_the_same_on_every_run():
     script = (
         "import hashlib, sys, django; sys.path.insert(0, sys.argv[1]); django.setup()\n"
         "from pathlib import Path\n"
-        "from djangoer.studio.domain import export, svg\n"
+        "from djangoer.studio.domain import chart, export\n"
         "schema = export.schema_for('default', Path(sys.argv[1]), everything=False)\n"
-        "print(hashlib.sha256(svg.render(schema).encode()).hexdigest())\n"
+        "print(hashlib.sha256(chart.svg(schema).encode()).hexdigest())\n"
     )
     digests = {
         subprocess.run(  # noqa: S603 - this interpreter, on a script of the test's own
@@ -328,43 +338,12 @@ def test_svg_is_the_same_on_every_run():
     assert len(digests) == 1
 
 
-def test_svg_cards_fit_their_text():
-    cards = svg.layout(venue())
-    restriction = cards["PageViewRestriction"]
-    # Wide enough for `restriction_type` and `PageViewRestrictionRestrictionType` side by side.
-    longest = svg.NAME_X + svg.PAD + svg.TEXT_GAP
-    longest += svg.text_width("restriction_type", svg.NAME_SIZE)
-    longest += svg.text_width("PageViewRestrictionRestrictionType", svg.TYPE_SIZE)
-    assert restriction.width >= longest
-    # The cards of a column are one width, so the next column starts past the widest.
-    columns: dict[int, set[tuple[float, float]]] = {}
-    for card in cards.values():
-        columns.setdefault(card.column, set()).add((card.x, card.width))
-    assert all(len(places) == 1 for places in columns.values())
-    for column in range(1, len(columns)):
-        ((x, width),) = columns[column - 1]
-        assert columns[column] == {(x + width + svg.COLUMN_GAP, next(iter(columns[column]))[1])}
-    document = svg.render(venue())
-    assert "<title>" not in document
-
-
-def test_svg_cuts_what_is_wider_than_the_widest_card():
-    schema = venue()
-    model = next(model for model in schema["models"] if model["name"] == "Organizer")
-    long = "a_field_whose_name_goes_on_and_on_" * 3
-    model["fields"] = [{**model["fields"][1], "name": long, "dbName": None}]
-    document = svg.render(schema)
-    assert svg.layout(schema)["Organizer"].width == svg.MAX_NODE_WIDTH
-    assert f"<title>{long}</title>" in document
-    assert "…</text>" in document
-
-
 def test_svg_shows_the_first_values_of_a_long_enum():
-    card = svg.layout(venue())["enum:EventTimezone"]
-    assert len(card.rows) == svg.ENUM_ROWS
-    assert card.rows[0][1] == "Africa/Abidjan"
+    values = card(chart.diagram(venue()), "EventTimezone")["values"]
+    assert len(values) == chart.ENUM_ROWS
+    assert values[0]["dbName"] == "Africa/Abidjan"
     hidden = len(next(e for e in venue()["enums"] if e["name"] == "EventTimezone")["values"])
-    assert card.rows[-1][0] == f"… {hidden - svg.ENUM_ROWS + 1} more"
+    assert values[-1]["name"] == f"… {hidden - chart.ENUM_ROWS + 1} more"
 
 
 @pytest.fixture
@@ -402,10 +381,10 @@ def test_indexes_on_postgresql_have_the_like_index_of_a_text_column(postgresql):
 
 def test_the_number_of_enum_values_the_diagram_shows_is_an_option(tmp_path, monkeypatch):
     monkeypatch.chdir(ROOT)
-    every = svg.layout(venue(), enum_rows=None)["enum:EventTimezone"]
+    every = card(chart.diagram(venue(), enum_rows=None), "EventTimezone")
     timezones = next(e for e in venue()["enums"] if e["name"] == "EventTimezone")["values"]
-    assert len(every.rows) == len(timezones)
-    assert len(svg.layout(venue(), enum_rows=3)["enum:EventTimezone"].rows) == 3
+    assert len(every["values"]) == len(timezones)
+    assert len(card(chart.diagram(venue(), enum_rows=3), "EventTimezone")["values"]) == 3
     small = cli.main(["er", "-o", str(tmp_path / "small.svg"), "--enum-values", "3"])
     full = cli.main(["er", "-o", str(tmp_path / "full.svg"), "--enum-values", "0"])
     assert small == full == 0
@@ -487,19 +466,9 @@ def enum_heavy() -> dict:
     return {**schema, "enums": enums}
 
 
-def test_svg_wraps_the_enums_into_columns_no_taller_than_the_models():
-    cards = svg.layout(enum_heavy())
-    models = [card for card in cards.values() if not card.enum]
-    enums = [card for card in cards.values() if card.enum]
-    bottom = max(card.y + card.height for card in models)
-    assert all(card.y + card.height <= bottom for card in enums)
-    assert len({card.column for card in enums}) > 1
-    assert min(card.column for card in enums) > max(card.column for card in models)
-
-
 def test_svg_without_enums(tmp_path, monkeypatch):
-    assert not any(card.enum for card in svg.layout(venue(), enums=False).values())
-    document = svg.render(venue(), enums=False)
+    assert chart.diagram(venue(), enums=False)["enums"] == []
+    document = chart.svg(venue(), enums=False)
     assert 'class="enum-node"' not in document
     assert 'class="enum-edge"' not in document
     monkeypatch.chdir(ROOT)
@@ -586,7 +555,9 @@ def test_a_generic_foreign_key_and_the_generic_relations_to_it():
         "note: 'content_object: with content_type_id, a generic foreign key to a row of any "
         "model (from Article.ratings)']"
     ) in table(dbml, "venue_rating")
-    assert 'stroke-dasharray="2 3"' in svg.render(schema)
+    # Dashed: no foreign key backs it.
+    generic = next(r for r in chart.diagram(schema)["relations"] if r["to"]["field"] == "object_id")
+    assert generic["origin"] == "declared"
 
 
 def test_docs_keep_what_was_collected_when_an_add_on_connects(postgresql, monkeypatch):
@@ -657,7 +628,12 @@ def test_a_composite_primary_key_and_a_foreign_object_to_it():
     # Shipment's `order_id` is read by the ForeignObject only; `item_id` is a foreign key too.
     assert "| `order_id` | `IntegerField` | `integer` |  | FK (no constraint) |  |  |" in docs
     assert "| `item_id` | `ForeignKey` | `bigint` |  | FK |  |  |" in docs
-    assert ("order_id", "IntegerField", "PK") in svg.layout(schema)["OrderLine"].rows
+    order_id = card(chart.diagram(schema), "OrderLine")["fields"][0]
+    assert (order_id["name"], order_id["type"], order_id["isId"]) == (
+        "order_id",
+        "IntegerField",
+        True,
+    )
 
 
 @pytest.mark.skipif(not since(5, 0), reason="GeneratedField and db_default are 5.0's")
@@ -727,7 +703,12 @@ def test_the_diagram_of_a_model_is_the_model_and_the_models_it_joins():
 
 def test_writing_the_docs_again_removes_the_diagram_of_a_model_that_is_gone(tmp_path):
     docs = Namespace(
-        database="default", all=False, enum_values=12, enums=True, output=str(tmp_path)
+        database="default",
+        all=False,
+        enum_values=12,
+        enums=True,
+        wire_style="curved",
+        output=str(tmp_path),
     )
     gone = tmp_path / "tables" / "Gone.svg"
     gone.parent.mkdir()
@@ -784,52 +765,6 @@ def chain(count: int, reach: int) -> dict:
     return {**base, "models": models, "enums": [], "relations": relations}
 
 
-def test_svg_lines_across_the_cards_share_a_lane_when_they_do_not_overlap():
-    schema = chain(20, 3)
-    cards = svg.layout(schema)
-    router = svg.Router(cards)
-    svg._edges(schema, cards, router)
-    long_lines = len([r for r in schema["relations"] if r["to"]["field"] == "far_id"])
-    assert long_lines == 17
-    # A lane each for the lines that run side by side, not one for every line: a line over
-    # three columns meets only the two before it and the two after it.
-    assert len(router.across) <= 4
-    assert sum(len(spans) for spans in router.across.values()) == long_lines
-
-
-def test_svg_lines_on_one_lane_do_not_meet():
-    schema = chain(20, 3)
-    cards = svg.layout(schema)
-    router = svg.Router(cards)
-    svg._edges(schema, cards, router)
-    for lanes in [router.tracks, *router.gaps.values()]:
-        for spans in lanes.taken:
-            ordered = sorted(spans)
-            assert all(a[1] + svg.LANE <= b[0] for a, b in pairwise(ordered))
-    for spans in router.across.values():
-        ordered = sorted(spans)
-        assert all(a[1] + svg.LANE <= b[0] for a, b in pairwise(ordered))
-
-
-def test_svg_lines_to_a_far_column_run_through_the_gaps_between_cards():
-    schema = chain(20, 3)
-    cards = svg.layout(schema)
-    router = svg.Router(cards)
-    svg._edges(schema, cards, router)
-    # Every card of the chain is as tall as the others: the lines run under them, not over.
-    assert len(router.tracks) == 0
-    # A column of two cards between the two ends of a line: it runs between them.
-    first, second, third = (cards[name] for name in ("M0", "M1", "M2"))
-    filler = svg.Card("filler", "filler", "", [("a", "", "")] * 3, column=second.column)
-    filler.x, filler.y, filler.width = second.x, second.y + second.height + 2 * svg.ROW_GAP, 340
-    router = svg.Router({**cards, "filler": filler})
-    points = router.between(first, first.y + 60, third, third.y + 60)
-    assert points is not None
-    across = points[2][1]
-    assert second.y + second.height < across < filler.y
-    assert len(router.tracks) == 0
-
-
 def legacy():
     return app("legacy")
 
@@ -868,8 +803,6 @@ def test_a_model_django_does_not_manage_is_marked_and_has_only_declared_indexes(
     assert "## Job\n\nTable `legacy_jobs`, app `legacy`.\n\nNot managed by Django" in docs
     assert "Indexes, as declared:" in docs
     assert "Note: '''Not managed by Django (managed = False)." in er.dbml(schema)
-    assert 'class="unmanaged"' in svg.render(schema)
-    assert 'class="unmanaged"' not in svg.render(shop())
 
 
 def test_an_index_says_its_method_include_and_parameters():
@@ -930,7 +863,7 @@ def test_a_relation_to_an_installed_packages_model_is_kept_with_a_stub():
     assert "Not in these docs: a model of the auth app" in table(text, "auth_user")
     assert "Ref venue_event_owner_id_fk: venue_event.owner_id > auth_user.id" in text
     assert "    auth_user ||--o{ venue_event" in er.mermaid(scope)
-    assert 'class="external"' in files["tables/Event.svg"].decode()
+    assert "auth_user" in files["tables/Event.svg"].decode()
 
 
 def test_checks_exclusions_descending_columns_and_deferrable():
@@ -1007,26 +940,6 @@ def hub(count: int) -> dict:
     }
 
 
-def test_a_models_own_diagram_wraps_the_models_around_it_and_names_the_rest():
-    schema = er.neighborhood(hub(60), "Customer")
-    cards = svg.layout_around(schema, "Customer")
-    customer = cards["Customer"]
-    others = [card for card in cards.values() if card.name != "Customer"]
-    # The models that refer to it are on its right, in columns no taller than the limit.
-    assert all(card.column > customer.column for card in others)
-    limit = max(customer.height * svg.AROUND_HEIGHT, svg.AROUND_FLOOR)
-    assert all(card.y + card.height <= svg.MARGIN + limit for card in others)
-    assert len({card.column for card in others}) > 1
-    # 29 cards and one naming the 31 others.
-    assert len(others) == svg.AROUND_CARDS
-    more = next(card for card in others if card.title.startswith("…"))
-    assert more.title == "… 31 more"
-    assert more.rows[0][0] == "Thing29"
-    order = svg.layout_around(er.neighborhood(shop(), "Order"), "Order")
-    # Order refers to Customer (on its left) and declares the many-to-many to Product (right).
-    assert order["Customer"].column < order["Order"].column < order["Product"].column
-
-
 def kinds():
     return app("kinds")
 
@@ -1056,8 +969,6 @@ def test_inheritance_is_described_as_inheritance():
     text = er.dbml(schema)
     assert "Note: '''Proxy models: OpenShop.'''" in table(text, "kinds_shop")
     assert "Note: '''Columns from Timestamped (abstract): created.'''" in table(text, "kinds_site")
-    # A hollow triangle at the parent, as UML draws it.
-    assert svg.render(schema).count('class="inheritance"') == 1
 
 
 def test_a_foreign_key_the_database_does_not_check_says_so():
@@ -1079,7 +990,8 @@ def test_a_foreign_key_the_database_does_not_check_says_so():
     assert 'kinds_site |o..o{ kinds_person : "(id) - (lives_near_id), no constraint"' in (
         er.mermaid(schema)
     )
-    assert 'stroke-dasharray="8 4"' in svg.render(schema)
+    drawn = chart.diagram(schema)["relations"]
+    assert next(r for r in drawn if r["to"]["field"] == "lives_near_id")["origin"] == "declared"
 
 
 def test_a_many_to_many_through_a_model_is_in_both_models_relations():
@@ -1127,7 +1039,9 @@ def test_grouped_choices_keep_their_groups():
     assert "| Group | Name | Stored as |" in docs
     assert "| Video | `VHS Tape` | `vhs` |" in docs
     assert "  \"vhs\" [note: 'group: Video']" in er.dbml(schema)
-    assert ("VHS Tape", "vhs · Video", "") in svg.layout(schema)["enum:PersonMedia"].rows
+    assert {"name": "VHS Tape", "dbName": "vhs · Video"} in (
+        card(chart.diagram(schema), "PersonMedia")["values"]
+    )
 
 
 def test_a_note_of_several_lines_is_between_three_quotes():

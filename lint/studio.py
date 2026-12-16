@@ -164,7 +164,7 @@ def _domain_module(module: str | None, name: str, root: Path) -> tuple[str, str 
     return f"{base}.py", name
 
 
-def domain_entries(service: ast.Module, root: Path) -> Iterator[tuple[str, str, int]]:
+def domain_entries(service: ast.Module, root: Path) -> Iterator[tuple[str, str, int]]:  # noqa: C901
     """The domain functions a service module calls: (module path, function, line of the call)."""
     modules: dict[str, str] = {}
     functions: dict[str, tuple[str, str]] = {}

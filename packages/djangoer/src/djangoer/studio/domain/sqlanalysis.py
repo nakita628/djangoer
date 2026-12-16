@@ -510,7 +510,7 @@ class Statement:
             index += 1
         return out
 
-    def statement(self, tokens: list[Token], scope: Scope) -> tuple[str | None, list[Column]]:
+    def statement(self, tokens: list[Token], scope: Scope) -> tuple[str | None, list[Column]]:  # noqa: PLR0911
         tokens = self.strip_parentheses(tokens)
         if not tokens:
             return None, []
@@ -566,7 +566,7 @@ class Statement:
             return tokens[index].name, index + 1
         return None, index
 
-    def from_clause(self, tokens: list[Token], scope: Scope) -> tuple[list[Source], list[str]]:
+    def from_clause(self, tokens: list[Token], scope: Scope) -> tuple[list[Source], list[str]]:  # noqa: C901, PLR0915
         """The sources a FROM clause lists, and the conditions they are joined on."""
         if not tokens:
             return [], []
@@ -659,7 +659,7 @@ class Statement:
             self.warn(f'Unknown column "{name}"', token)
         return None
 
-    def references(self, tokens: list[Token], scope: Scope, skip: set[str] | None = None) -> None:
+    def references(self, tokens: list[Token], scope: Scope, skip: set[str] | None = None) -> None:  # noqa: C901, PLR0912
         """Mark every column the tokens name on the table it belongs to."""
         skip = skip or set()
         index = 0
@@ -852,7 +852,7 @@ class Statement:
             if name is not None
         }
 
-        def step(kind: str, label: str, clause: str, own: bool = True, skip=None) -> None:
+        def step(kind: str, label: str, clause: str, *, own: bool = True, skip=None) -> None:
             nonlocal current
             body = clauses.get(clause)
             if not body:
@@ -930,7 +930,7 @@ class Statement:
         self.edge(current, node_id)
         return node_id, columns
 
-    def insert(self, tokens: list[Token], scope: Scope) -> tuple[str | None, list[Column]]:
+    def insert(self, tokens: list[Token], scope: Scope) -> tuple[str | None, list[Column]]:  # noqa: C901
         index = 1
         while index < len(tokens) and tokens[index].upper in (
             "OR",

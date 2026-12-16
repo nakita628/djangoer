@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 
-import { useUiStore } from '../lib/index.js'
+import { useUiStore } from '../lib/store.js'
 import { getClientKey, getDbKey, getDocsQueryKey, getSchemaQueryKey } from './index.js'
 
 /**
@@ -28,6 +28,7 @@ export function useStudioEvents() {
       setConnection('live')
       // The first `ready` arrives with the page's own first fetches; only a later one is news.
       if (seen.ready) refresh()
+      // oxlint-disable-next-line custom/no-property-assignment -- a flag of this subscription, set by its first event
       seen.ready = true
     })
     events.addEventListener('change', refresh)

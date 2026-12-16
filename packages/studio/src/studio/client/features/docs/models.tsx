@@ -1,57 +1,12 @@
 import { buttonVariants, Chip } from '@heroui/react'
 import { Link } from '@tanstack/react-router'
+import { fieldTypeAnchor, typeRefAnchor, TypeLink, typeSectionId } from 'er-studio-react'
+import type { Docs, DocsModel } from 'er-studio-react'
 import { Fragment } from 'react'
 import { LuPlay } from 'react-icons/lu'
 
 import { CodeBlock } from '../../components/code-block.js'
 import { hasText } from '../../lib/text.js'
-import { fieldTypeAnchor, typeRefAnchor, typeSectionId } from './anchors.js'
-import { TypeLink } from './type-link.js'
-
-type DocsTypeRef = {
-  readonly type: string
-  readonly isList: boolean
-  readonly location:
-    | 'scalar'
-    | 'inputObjectTypes'
-    | 'outputObjectTypes'
-    | 'enumTypes'
-    | 'fieldRefTypes'
-}
-
-type DocsModel = {
-  readonly name: string
-  readonly documentation: string | null
-  readonly directives: readonly { readonly name: string; readonly values: readonly string[] }[]
-  readonly fields: readonly {
-    readonly name: string
-    readonly type: string
-    readonly bareTypeName: string
-    readonly kind: 'scalar' | 'object' | 'enum' | 'unsupported'
-    readonly directives: readonly string[]
-    readonly documentation: string | null
-    readonly required: boolean
-  }[]
-  readonly operations: readonly {
-    readonly name: string
-    readonly description: string
-    readonly usage: string
-    readonly inputs:
-      | readonly {
-          readonly name: string
-          readonly types: readonly DocsTypeRef[]
-          readonly required: boolean
-        }[]
-      | null
-    readonly output: {
-      readonly type: string | null
-      readonly required: boolean
-      readonly list: boolean
-    }
-  }[]
-}
-
-type Docs = { readonly models: readonly DocsModel[] }
 
 const CELL = 'border-b border-line px-3.5 py-2.5 align-top text-body'
 
@@ -229,7 +184,7 @@ function ModelSection({ model }: { readonly model: DocsModel }) {
 }
 
 /** The Models section: every model with its attributes, fields and Django ORM operations. */
-export function Models({ docs }: { readonly docs: Docs }) {
+export function Models({ docs }: { readonly docs: Pick<Docs, 'models'> }) {
   return (
     <div>
       <h1 id="models" className="page-title scroll-mt-4 border-b border-line px-6 py-5">

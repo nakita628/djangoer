@@ -50,11 +50,13 @@ export function applyClientMarkers(model: editor.ITextModel, markers: readonly C
   )
 }
 
+// oxlint-disable-next-line custom/require-as-const -- the one piece of state of the module: whether its setup has run
 const state = { ready: false }
 
 /** Registers the language and the providers of the Django ORM editor; safe to call repeatedly. */
 export function setupClientEditor() {
   if (state.ready) return
+  // oxlint-disable-next-line custom/no-property-assignment -- a flag of the module: the setup runs once
   state.ready = true
   languages.register({ id: QUERY_LANGUAGE_ID })
   languages.setMonarchTokensProvider(QUERY_LANGUAGE_ID, QUERY_MONARCH)

@@ -1,0 +1,5 @@
+**/node_modules/**
+**/.venv/**
+examples/*/docs/**
+packages/studio/e2e/.workspace/**
+packages/studio/e2e/.results/**

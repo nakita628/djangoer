@@ -1,23 +1,22 @@
 import { Button, Kbd, Tabs } from '@heroui/react'
 import { useQueryClient } from '@tanstack/react-query'
+// The labels entry does not load er-chart's WebAssembly module: this page draws no card of its own.
+import { fieldTypeLabel } from 'er-chart-react/labels'
+import { ResultTable } from 'er-data-react'
+import { FlowView, PlanView, SqlEditor } from 'er-sql-react'
+import { DiagnosticsList, rowSummary, SplitPane, useDebounced } from 'er-studio-react'
 import { useCallback, useMemo, useState } from 'react'
 import { LuPlay } from 'react-icons/lu'
 
-import { DiagnosticsList } from '../../components/diagnostics-list.js'
-import { fieldTypeLabel } from '../../components/labels.js'
-import { ResultTable } from '../../components/result-table.js'
-import { SplitPane } from '../../components/split-pane.js'
-import { useDebounced } from '../../hooks/debounce.js'
 import { useDb, usePostDbExplain, usePostDbSql, useSchema } from '../../hooks/index.js'
 import { problemMessage } from '../../lib/problem.js'
+import { useUiStore } from '../../lib/store.js'
+import type { ApiSchema } from '../schema/canvas-schema.js'
 import { SchemaCanvas } from '../schema/schema-view.js'
 import { useAnalysis } from './analysis.js'
 import { ColumnsView } from './columns-view.js'
-import { FlowView } from './flow-view.js'
 import { ParamsPanel } from './params-panel.js'
 import { bindValues, paramInputsOf } from './params.js'
-import { PlanView } from './plan-view.js'
-import { SqlEditor } from './sql-editor.js'
 import { TypeView } from './type-view.js'
 
 // How the page is shared out: the editor beside the schema, and the editor above the views.
@@ -26,13 +25,6 @@ const EDITOR_KEY = 'djangoer-studio:sql-editor-height'
 const ANALYZE_DEBOUNCE_MS = 250
 
 type Tab = 'flow' | 'columns' | 'type' | 'result' | 'plan'
-
-// The server sends only the first page of a large result, so the count of what matched and the
-// number of rows on screen can differ; say so rather than showing a wrong total.
-function rowSummary(shown: number, matched: number) {
-  const rows = `${matched.toLocaleString()} ${matched === 1 ? 'row' : 'rows'}`
-  return shown < matched ? `first ${shown.toLocaleString()} of ${rows}` : rows
-}
 
 // What the database said (the `detail` of the problem body), not the status line of the answer.
 function problemDetail(error: unknown) {
@@ -76,6 +68,20 @@ function tabOf(key: string | number): Tab {
     : 'flow'
 }
 
+/**
+ * The tables the editor completes and describes on hover: the names the database knows —
+ * `db_table` / `db_column` over the Django names — with the Django field beside each one.
+ */
+function editorTables(models: ApiSchema['models']) {
+  return models.map((model) => ({
+    name: model.dbName ?? model.name,
+    detail: `model ${model.name}`,
+    columns: model.fields
+      .filter((field) => field.kind !== 'object')
+      .map((field) => ({ name: field.dbName ?? field.name, detail: fieldTypeLabel(field) })),
+  }))
+}
+
 /** The SQL page: the editor and what the analysis says on the left, the models it runs against on the right. */
 export function SqlView({
   initialSql,
@@ -85,6 +91,7 @@ export function SqlView({
   readonly initialParams: readonly (string | number | boolean | null)[]
 }) {
   const queryClient = useQueryClient()
+  const theme = useUiStore((s) => s.theme)
   const database = useDb().data ?? null
   const schema = useSchema().data?.schema ?? null
   // The editor is empty on every visit, unless a page hands a statement over (the Django ORM
@@ -112,6 +119,10 @@ export function SqlView({
     selectedNode === null
       ? pickedRange
       : (statement?.nodes.find((candidate) => candidate.id === selectedNode)?.range ?? null)
+
+  // Held steady while there is no statement, so the editor is not handed a new empty list (and
+  // made to redraw its marks) on every keystroke.
+  const diagnostics = useMemo(() => statement?.diagnostics ?? [], [statement])
 
   const touched = useMemo(() => highlightOf(statement), [statement])
 
@@ -157,22 +168,7 @@ export function SqlView({
     setSql(value)
   }, [])
 
-  // Completion and hovers offer the names the database knows — `db_table` / `db_column` over
-  // the Django names — with the Django field beside each one.
-  const tables = useMemo(
-    () =>
-      (schema?.models ?? []).map((model) => ({
-        name: model.dbName ?? model.name,
-        detail: `model ${model.name}`,
-        columns: model.fields
-          .filter((field) => field.kind !== 'object')
-          .map((field) => ({
-            name: field.dbName ?? field.name,
-            detail: fieldTypeLabel(field),
-          })),
-      })),
-    [schema],
-  )
+  const tables = useMemo(() => editorTables(schema?.models ?? []), [schema])
 
   const editorPane = (
     <div className="flex min-h-0 flex-col">
@@ -184,7 +180,8 @@ export function SqlView({
           dialect={database?.dialect ?? null}
           tables={tables}
           highlight={highlight}
-          diagnostics={statement?.diagnostics ?? []}
+          diagnostics={diagnostics}
+          theme={theme}
         />
       </div>
       <ParamsPanel
@@ -195,7 +192,7 @@ export function SqlView({
         }}
       />
       <DiagnosticsList
-        diagnostics={statement?.diagnostics ?? []}
+        diagnostics={diagnostics}
         onPick={(range) => {
           setSelectedNode(null)
           setPickedRange(range)
@@ -256,6 +253,7 @@ export function SqlView({
           edges={statement?.edges ?? []}
           selected={selectedNode}
           onSelect={setSelectedNode}
+          theme={theme}
         />
       ) : null}
       {tab === 'columns' && statement !== null ? (
@@ -271,12 +269,17 @@ export function SqlView({
           <div className="flex min-h-0 flex-1 flex-col">
             <div className="border-b border-line bg-surface-2 px-4 py-1.5 text-code text-muted">
               {result.columns.length > 0
-                ? rowSummary(result.rows.length, result.rowCount)
+                ? rowSummary({ result: result.rows, rowCount: result.rowCount })
                 : `${result.rowCount} ${result.rowCount === 1 ? 'row' : 'rows'} affected`}{' '}
               · {result.durationMs} ms
             </div>
             {result.columns.length > 0 ? (
-              <ResultTable columns={result.columns} rows={result.rows} />
+              <ResultTable
+                columns={result.columns}
+                rows={result.rows}
+                theme={theme}
+                fileName="result"
+              />
             ) : null}
           </div>
         )

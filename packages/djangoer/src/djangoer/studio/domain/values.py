@@ -10,6 +10,7 @@ import base64
 import datetime as dt
 import decimal
 import json
+import math
 import uuid
 from typing import Any
 
@@ -20,14 +21,14 @@ from django.db import models
 MAX_SAFE_INTEGER = 2**53 - 1
 
 
-def cell(value: Any) -> str | int | float | bool | None:
+def cell(value: Any) -> str | int | float | bool | None:  # noqa: PLR0911
     """One value of a row, as a table cell."""
     if value is None or isinstance(value, (bool, str)):
         return value
     if isinstance(value, int):
         return value if abs(value) <= MAX_SAFE_INTEGER else str(value)
     if isinstance(value, float):
-        return value if value == value and abs(value) != float("inf") else str(value)
+        return value if math.isfinite(value) else str(value)
     if isinstance(value, decimal.Decimal):
         return str(value)
     if isinstance(value, (dt.datetime, dt.date, dt.time)):

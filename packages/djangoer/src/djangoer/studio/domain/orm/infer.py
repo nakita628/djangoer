@@ -369,7 +369,7 @@ class Inference:
     def known(self, name: str) -> bool:
         return name in self.variables or name in self.scope or name in SAFE_BUILTINS
 
-    def of(self, node: ast.AST | None) -> Kind | None:
+    def of(self, node: ast.AST | None) -> Kind | None:  # noqa: C901, PLR0911, PLR0912
         if node is None:
             return None
         if isinstance(node, ast.Name):

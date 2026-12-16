@@ -11,6 +11,7 @@ export function isNumberType(type: string) {
   return NUMBER_TYPES.has(type)
 }
 
+/** Whether a value of the type is true or false. */
 export function isBooleanType(type: string) {
   return type === 'bool'
 }

@@ -50,7 +50,7 @@ class StudioServer:
         self.socket.close()
 
 
-def create_server(
+def create_server(  # noqa: PLR0913
     host: str = "127.0.0.1",
     port: int = 5555,
     *,

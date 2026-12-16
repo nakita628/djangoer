@@ -6,7 +6,7 @@ import { languages, Range } from 'monaco-editor/editor/editor.api.js'
 import type { editor } from 'monaco-editor/editor/editor.api.js'
 
 import { client as api } from '../../api/index.js'
-import { completionKindOf } from '../client/kinds.js'
+import { completionKindOf } from './kinds.js'
 import { PYTHON_LANGUAGE_ID } from './monaco.js'
 
 const FILE_SCHEME = 'file'
@@ -67,11 +67,13 @@ function hoverProvider() {
   } satisfies languages.HoverProvider
 }
 
+// oxlint-disable-next-line custom/require-as-const -- the one piece of state of the module: whether its setup has run
 const state = { registered: false }
 
 /** Registers the providers for Python once, whichever page mounts an editor first. */
 export function setupSourceInference() {
   if (state.registered) return
+  // oxlint-disable-next-line custom/no-property-assignment -- a flag of the module: the providers are registered once
   state.registered = true
   languages.registerCompletionItemProvider(PYTHON_LANGUAGE_ID, completionProvider())
   languages.registerHoverProvider(PYTHON_LANGUAGE_ID, hoverProvider())

@@ -1,152 +1,104 @@
-import { Button, buttonVariants, Dropdown, SearchField, Tabs, toast, Tooltip } from '@heroui/react'
+import { Button, buttonVariants, SearchField, Tabs, Tooltip } from '@heroui/react'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
-import {
-  LuCopy,
-  LuDownload,
-  LuFileText,
-  LuGitCompare,
-  LuInfo,
-  LuPlus,
-  LuTrash2,
-  LuX,
-} from 'react-icons/lu'
+import { DataGrid } from 'er-data-react'
+import type { DataRow } from 'er-data-react'
+import { DetailsPanel, FieldsTable, relationsOf, useDebounced } from 'er-studio-react'
+import { useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
+import { LuArrowRight, LuFileText, LuGitCompare, LuInfo } from 'react-icons/lu'
 
-import type { Cardinality, RelationOrigin } from '../../../../types/index.js'
-import { ColumnsPicker } from '../../components/columns-picker.js'
-import { ConfirmDialog } from '../../components/confirm-dialog.js'
-import { DataGrid } from '../../components/data-grid.js'
-import { DetailsPanel } from '../../components/details-panel.js'
-import { FieldsTable } from '../../components/fields-table.js'
-import { copyText } from '../../hooks/copy.js'
-import { useDebounced } from '../../hooks/debounce.js'
+import { studioLink } from '../../components/studio-link.js'
 import {
+  getDbKey,
   getDbRowsModelNameQueryOptions,
   useDb,
   useDeleteDbRowsModelName,
   usePatchDbRowsModelName,
   usePostDbRowsModelName,
 } from '../../hooks/index.js'
-import { downloadFile } from '../../lib/index.js'
 import { problemMessage } from '../../lib/problem.js'
+import { useUiStore } from '../../lib/store.js'
 import { hasText } from '../../lib/text.js'
-import { keyLabel, keyOf, rowId, toCsv, toJson, toTsv } from './cells.js'
-import { loadHiddenColumns, saveHiddenColumns } from './columns.js'
-import { PAGE_SIZE } from './paging.js'
-
-type Row = { [key: string]: string | number | boolean | null }
-
-type Field = {
-  readonly name: string
-  readonly dbName: string | null
-  readonly kind: 'scalar' | 'object' | 'enum' | 'unsupported'
-  readonly type: string
-  readonly isList: boolean
-  readonly isRequired: boolean
-  readonly isId: boolean
-  readonly isForeignKey: boolean
-  readonly default: string | null
-  readonly documentation: string | null
-  readonly annotations: readonly string[]
-  readonly attributes: readonly string[]
-}
-
-type Model = {
-  readonly name: string
-  readonly dbName: string | null
-  readonly documentation: string | null
-  readonly annotations: readonly string[]
-  readonly fields: readonly Field[]
-  readonly primaryKey: readonly string[] | null
-  readonly indexes: readonly { readonly attribute: string }[]
-  readonly attributes: readonly string[]
-}
-
-type Schema = {
-  readonly models: readonly { readonly name: string }[]
-  readonly enums: readonly {
-    readonly name: string
-    readonly values: readonly { readonly name: string; readonly dbName: string | null }[]
-  }[]
-  readonly relations: readonly {
-    readonly id: string
-    readonly origin: RelationOrigin
-    readonly onDelete: string | null
-    readonly from: {
-      readonly model: string
-      readonly field: string
-      readonly cardinality: Cardinality
-    }
-    readonly to: {
-      readonly model: string
-      readonly field: string
-      readonly cardinality: Cardinality
-    }
-  }[]
-}
+import { canvasSchema } from '../schema/canvas-schema.js'
+import type { ApiSchema } from '../schema/canvas-schema.js'
+import { dataFields } from './model.js'
 
 /** How long the box may go on being typed in before the query behind it is worth a round trip. */
 const SEARCH_DELAY_MS = 250
 
-function plural(count: number) {
-  return count === 1 ? 'row' : 'rows'
+/** The rows a page of the grid holds: er-data-react's own page size, asked of the server. */
+const PAGE_SIZE = 100
+
+/**
+ * A write, failing in the words of the API when it fails: a broken constraint, a value that is
+ * not a number. The grid shows what it is rejected with.
+ */
+async function written(write: Promise<unknown>) {
+  const [outcome] = await Promise.allSettled([write])
+  if (outcome.status === 'rejected') {
+    throw new Error(problemMessage(outcome.reason), { cause: outcome.reason })
+  }
 }
 
+/** What the data tab shows: why there are no rows, or the grid once there are. */
+function RowsPane({
+  connected,
+  error,
+  failed,
+  grid,
+}: {
+  readonly connected: boolean
+  readonly error: string | null
+  readonly failed: boolean
+  readonly grid: ReactNode
+}) {
+  if (!connected) {
+    return (
+      <div className="m-6 rounded-[10px] border border-line bg-surface p-5 text-muted">
+        <div className="mb-1 font-semibold text-ink">Database not reachable</div>
+        <pre className="m-0 font-mono text-code whitespace-pre-wrap">
+          {error ?? "Check DATABASES in the project's settings."}
+        </pre>
+      </div>
+    )
+  }
+  if (failed) return <div className="error-box m-6">The rows could not be loaded.</div>
+  if (grid === null) return <div className="p-6 text-muted">Loading rows…</div>
+  return grid
+}
+
+/**
+ * A model's page: its rows on er-data-react's grid (read, searched, edited, added and deleted
+ * there), its fields on er-studio-react's table, and everything else about it in the panel beside.
+ */
 export function ModelView({
   schema,
   model,
   tab,
   field,
 }: {
-  readonly schema: Schema
-  readonly model: Model
+  readonly schema: Pick<ApiSchema, 'models' | 'relations' | 'enums'>
+  readonly model: ApiSchema['models'][number]
   readonly tab: 'data' | 'fields' | null
   /** A field to open on and point at, as the palette hands one over. */
   readonly field: string | null
 }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const theme = useUiStore((s) => s.theme)
   const database = useDb().data ?? null
   const connected = database?.connected ?? false
   // A link that names a field means the fields, whichever tab the database would have opened.
   const activeTab: 'data' | 'fields' =
     tab ?? (field === null ? (connected ? 'data' : 'fields') : 'fields')
-  const [query, setQuery] = useState('')
+  const [search, setSearch] = useState('')
+  const [fieldQuery, setFieldQuery] = useState('')
   const [skip, setSkip] = useState(0)
   const [details, setDetails] = useState(true)
-  const [adding, setAdding] = useState(false)
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
-  const [pending, setPending] = useState<readonly Row[] | null>(null)
-  // Which columns are folded away, per model and remembered. Everything that copies or exports
-  // takes what is on screen, so this is also how a copy is narrowed to two columns of forty.
-  const [hidden, setHidden] = useState(() => loadHiddenColumns(model.name))
-  const searchBox = useRef<HTMLInputElement>(null)
-  // The box holds what is being typed; the query behind it settles first, so a table of a million
-  // rows is read once per pause rather than once per letter.
-  const applied = useDebounced(query, SEARCH_DELAY_MS)
-
-  // `/` is the search key of every list on the web. It only counts where nothing else is taking
-  // letters — a cell editor, the SQL box and the palette all read a slash as a slash.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return
-      const target = event.target
-      const typing =
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-          target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT')
-      if (typing) return
-      event.preventDefault()
-      searchBox.current?.focus()
-    }
-    globalThis.addEventListener('keydown', onKeyDown)
-    return () => {
-      globalThis.removeEventListener('keydown', onKeyDown)
-    }
-  }, [])
+  // The grid's box holds what is being typed; the query behind it settles first, so a table of a
+  // million rows is read once per pause rather than once per letter.
+  const applied = useDebounced(search, SEARCH_DELAY_MS)
 
   const rows = useQuery({
     ...getDbRowsModelNameQueryOptions({
@@ -157,100 +109,69 @@ export function ModelView({
     placeholderData: keepPreviousData,
   })
   const invalidate = async () => {
-    await queryClient.invalidateQueries({ queryKey: ['db', '/db/rows/:modelName'] })
+    await queryClient.invalidateQueries({ queryKey: getDbKey() })
   }
-  const insert = usePostDbRowsModelName({
-    mutation: {
-      onSuccess: async () => {
-        setAdding(false)
-        await invalidate()
-        toast.success('Row added')
-      },
-      // What the database or the field said: a broken constraint, a value that is not a number.
-      onError: (error) => {
-        toast.danger('The row could not be written.', { description: problemMessage(error) })
-      },
-    },
-  })
-  const update = usePatchDbRowsModelName({
-    mutation: {
-      onSuccess: invalidate,
-      // What the database or the field said: a broken constraint, a value that is not a number.
-      onError: (error) => {
-        toast.danger('The row could not be written.', { description: problemMessage(error) })
-      },
-    },
-  })
-  // Deleting is the one mutation that runs in batches, so it reports once for the batch instead
-  // of once per row: the toasts and the refetch are driven from `confirmDelete` below.
+  const insert = usePostDbRowsModelName()
+  const update = usePatchDbRowsModelName()
   const remove = useDeleteDbRowsModelName()
-  const saving = insert.isPending || update.isPending || remove.isPending
-  const page = rows.data ?? null
-  const rowKey = page?.key ?? []
-  const scalars = model.fields.filter((entry) => entry.kind !== 'object').map((entry) => entry.name)
-  const columns = scalars.filter((name) => !hidden.has(name))
   const param = { modelName: model.name }
-  const pageRows = page?.rows ?? []
-  const chosen = pageRows.filter((row) => selected.has(rowId(row, rowKey)))
+  const page = rows.data ?? null
+  const rowKey = page?.key
+  const fields = useMemo(
+    () => dataFields(model, schema.enums, rowKey ?? []),
+    [model, schema.enums, rowKey],
+  )
+  const relations = useMemo(
+    () => relationsOf(model.name, canvasSchema(schema).relations),
+    [schema, model.name],
+  )
+  const indexAttributes = new Set(model.indexes.map((index) => index.attribute))
 
-  const clearSelection = () => {
-    setSelected(new Set())
-  }
-
-  const hideColumns = (next: ReadonlySet<string>) => {
-    setHidden(next)
-    saveHiddenColumns(model.name, next)
-  }
-
-  const search = (value: string) => {
-    setQuery(value)
-    setSkip(0)
-    clearSelection()
-  }
-
-  const goToPage = (next: number) => {
-    setSkip(next)
-    clearSelection()
-  }
-
-  const confirmDelete = () => {
-    const doomed = pending ?? []
-    const run = async () => {
-      const settled = await Promise.allSettled(
-        doomed.map((row) => remove.mutateAsync({ param, json: { where: keyOf(row, rowKey) } })),
-      )
-      const refused = settled.filter((result) => result.status === 'rejected')
-      const failed = refused.length
-      const deleted = doomed.length - failed
-      setPending(null)
-      clearSelection()
-      await invalidate()
-      if (deleted > 0) toast.success(`${deleted} ${plural(deleted)} deleted`)
-      // The rows of one batch are usually refused for one reason: the first one is shown.
-      if (failed > 0) {
-        toast.danger(`${failed} ${plural(failed)} could not be deleted.`, {
-          description: problemMessage(refused[0]?.reason),
-        })
-      }
-    }
-    void run()
-  }
-
-  const exportRows = (action: string | number) => {
-    if (!page) return
-    if (action === 'csv') {
-      downloadFile(`${model.name}.csv`, new Blob([toCsv(columns, page.rows)], { type: 'text/csv' }))
-    }
-    if (action === 'json') {
-      downloadFile(
-        `${model.name}.json`,
-        new Blob([toJson(columns, page.rows)], { type: 'application/json' }),
-      )
-    }
-    if (action === 'copy-csv') copyText(toCsv(columns, page.rows), 'This page (CSV)')
-    if (action === 'copy-json') copyText(toJson(columns, page.rows), 'This page (JSON)')
-    if (action === 'copy-tsv') copyText(toTsv(columns, page.rows), 'This page')
-  }
+  const grid =
+    page === null ? null : (
+      <DataGrid
+        table={model.name}
+        fields={fields}
+        rows={page.rows}
+        total={page.total}
+        skip={page.skip}
+        pageSize={PAGE_SIZE}
+        onPage={setSkip}
+        search={search}
+        onSearchChange={(value) => {
+          setSearch(value)
+          setSkip(0)
+        }}
+        loading={rows.isFetching}
+        // The columns folded away are remembered per model, and the page is downloaded under its name.
+        storageKey={`djangoer-studio:columns:${model.name}`}
+        fileName={model.name}
+        theme={theme}
+        // A failed write rejects with the API's own words, and the grid says so; what was written
+        // is read again.
+        onInsert={async (values: DataRow) => {
+          await written(insert.mutateAsync({ param, json: { values } }))
+          await invalidate()
+        }}
+        onUpdate={async (where: DataRow, values: DataRow) => {
+          await written(update.mutateAsync({ param, json: { where, values } }))
+          await invalidate()
+        }}
+        onDelete={async (keys: readonly DataRow[]) => {
+          const settled = await Promise.allSettled(
+            keys.map((where) => remove.mutateAsync({ param, json: { where } })),
+          )
+          await invalidate()
+          const failures = settled.filter((result) => result.status === 'rejected')
+          // The rows of one batch are usually refused for one reason: the first one is shown.
+          if (failures.length > 0) {
+            throw new Error(
+              `${failures.length} ${failures.length === 1 ? 'row' : 'rows'} could not be deleted. ${problemMessage(failures[0]?.reason)}`,
+            )
+          }
+        }}
+      />
+    )
 
   return (
     <section
@@ -262,85 +183,36 @@ export function ModelView({
           {hasText(model.dbName) ? (
             <span className="font-mono text-ui text-muted">{model.dbName}</span>
           ) : null}
-          <SearchField
-            className="min-w-[200px] flex-1"
-            aria-label={activeTab === 'data' ? 'Search every column' : 'Search every field'}
-            value={query}
-            onChange={search}
+          {activeTab === 'fields' ? (
+            <SearchField
+              className="min-w-[200px] flex-1"
+              aria-label="Search every field"
+              value={fieldQuery}
+              onChange={setFieldQuery}
+            >
+              <SearchField.Group>
+                <SearchField.SearchIcon />
+                <SearchField.Input placeholder="Search every field…" />
+                <SearchField.ClearButton />
+              </SearchField.Group>
+            </SearchField>
+          ) : null}
+          <Link
+            className={buttonVariants({ variant: 'ghost' })}
+            to="/"
+            search={{ focus: model.name }}
           >
-            <SearchField.Group>
-              <SearchField.SearchIcon />
-              <SearchField.Input
-                ref={searchBox}
-                placeholder={activeTab === 'data' ? 'Search every column…' : 'Search every field…'}
-              />
-              <SearchField.ClearButton />
-            </SearchField.Group>
-          </SearchField>
-          {activeTab === 'data' ? (
-            <>
-              <Button
-                variant="outline"
-                isDisabled={!connected}
-                onPress={() => {
-                  setAdding(true)
-                }}
-              >
-                <LuPlus size={15} />
-                Add row
-              </Button>
-              <Dropdown>
-                <Button variant="outline" isDisabled={!page}>
-                  <LuDownload size={15} />
-                  Export
-                </Button>
-                <Dropdown.Popover placement="bottom start">
-                  <Dropdown.Menu aria-label="Export this page of rows" onAction={exportRows}>
-                    <Dropdown.Item id="csv" textValue="Download CSV">
-                      <LuDownload size={14} />
-                      Download CSV
-                    </Dropdown.Item>
-                    <Dropdown.Item id="json" textValue="Download JSON">
-                      <LuDownload size={14} />
-                      Download JSON
-                    </Dropdown.Item>
-                    <Dropdown.Item id="copy-tsv" textValue="Copy this page">
-                      <LuCopy size={14} />
-                      Copy this page
-                    </Dropdown.Item>
-                    <Dropdown.Item id="copy-csv" textValue="Copy this page as CSV">
-                      <LuCopy size={14} />
-                      Copy this page as CSV
-                    </Dropdown.Item>
-                    <Dropdown.Item id="copy-json" textValue="Copy this page as JSON">
-                      <LuCopy size={14} />
-                      Copy this page as JSON
-                    </Dropdown.Item>
-                  </Dropdown.Menu>
-                </Dropdown.Popover>
-              </Dropdown>
-              <ColumnsPicker columns={scalars} hidden={hidden} onHiddenChange={hideColumns} />
-            </>
-          ) : (
-            <>
-              <Link
-                className={buttonVariants({ variant: 'ghost' })}
-                to="/"
-                search={{ focus: model.name }}
-              >
-                <LuGitCompare size={15} />
-                Show in diagram
-              </Link>
-              <Link
-                className={buttonVariants({ variant: 'ghost' })}
-                to="/source"
-                search={{ focus: model.name }}
-              >
-                <LuFileText size={15} />
-                models.py
-              </Link>
-            </>
-          )}
+            <LuGitCompare size={15} />
+            Show in diagram
+          </Link>
+          <Link
+            className={buttonVariants({ variant: 'ghost' })}
+            to="/source"
+            search={{ focus: model.name }}
+          >
+            <LuFileText size={15} />
+            models.py
+          </Link>
           <Tooltip>
             <Button
               variant={details ? 'secondary' : 'ghost'}
@@ -374,86 +246,14 @@ export function ModelView({
               </Tabs.List>
             </Tabs.ListContainer>
           </Tabs>
-          {/* What the ticked rows can have done to them, next to the count of them. Nothing here
-              is reachable any other way, so the strip only exists while a row is ticked. */}
-          {chosen.length > 0 ? (
-            <div className="ml-auto flex items-center gap-2">
-              <span className="text-ui text-muted">
-                {chosen.length.toLocaleString()} {plural(chosen.length)} selected
-              </span>
-              <Button
-                variant="outline"
-                onPress={() => {
-                  copyText(toTsv(columns, chosen), `${chosen.length} ${plural(chosen.length)}`)
-                }}
-              >
-                <LuCopy size={15} />
-                Copy
-              </Button>
-              <Button
-                variant="danger"
-                isDisabled={saving}
-                onPress={() => {
-                  setPending(chosen)
-                }}
-              >
-                <LuTrash2 size={15} />
-                Delete
-              </Button>
-              <Button
-                variant="ghost"
-                isIconOnly
-                aria-label="Clear selection"
-                onPress={clearSelection}
-              >
-                <LuX size={15} />
-              </Button>
-            </div>
-          ) : null}
         </div>
         {activeTab === 'data' ? (
-          connected ? (
-            rows.isError ? (
-              <div className="error-box m-6">The rows could not be loaded.</div>
-            ) : page === null ? (
-              <div className="p-6 text-muted">Loading rows…</div>
-            ) : (
-              <DataGrid
-                schema={schema}
-                model={model}
-                rows={page.rows}
-                rowKey={page.key}
-                hiddenColumns={hidden}
-                total={page.total}
-                skip={page.skip}
-                search={applied}
-                loading={rows.isFetching}
-                saving={saving}
-                adding={adding}
-                selected={selected}
-                onSelectedChange={setSelected}
-                onAddingChange={setAdding}
-                onPage={goToPage}
-                onClearSearch={() => {
-                  search('')
-                }}
-                onInsert={(values: Row) => {
-                  insert.mutate({ param, json: { values } })
-                }}
-                onUpdate={(where, values) => {
-                  update.mutate({ param, json: { where, values } })
-                }}
-                onDeleteRequest={setPending}
-              />
-            )
-          ) : (
-            <div className="m-6 rounded-[10px] border border-line bg-surface p-5 text-muted">
-              <div className="mb-1 font-semibold text-ink">Database not reachable</div>
-              <pre className="m-0 font-mono text-code whitespace-pre-wrap">
-                {database?.error ?? "Check DATABASES in the project's settings."}
-              </pre>
-            </div>
-          )
+          <RowsPane
+            connected={connected}
+            error={database?.error ?? null}
+            failed={rows.isError}
+            grid={grid}
+          />
         ) : (
           <>
             {hasText(model.documentation) ? (
@@ -461,34 +261,35 @@ export function ModelView({
                 {model.documentation}
               </p>
             ) : null}
-            <FieldsTable schema={schema} model={model} query={query} highlight={field} />
+            <FieldsTable
+              names={schema}
+              model={model}
+              query={fieldQuery}
+              highlight={field}
+              link={studioLink}
+            />
           </>
         )}
       </div>
-      {details ? <DetailsPanel schema={schema} model={model} /> : null}
-      <ConfirmDialog
-        isOpen={pending !== null}
-        title={`Delete ${(pending ?? []).length} ${plural((pending ?? []).length)} from ${model.name}?`}
-        detail={
-          <>
-            <p className="m-0">This writes to the database and cannot be undone.</p>
-            <ul className="mt-2 mb-0 list-none space-y-1 p-0 font-mono text-code text-ink">
-              {(pending ?? []).slice(0, 5).map((row) => (
-                <li key={rowId(row, rowKey)}>{keyLabel(row, rowKey)}</li>
-              ))}
-              {(pending ?? []).length > 5 ? (
-                <li className="text-muted">and {(pending ?? []).length - 5} more</li>
-              ) : null}
-            </ul>
-          </>
-        }
-        confirmLabel={`Delete ${(pending ?? []).length} ${plural((pending ?? []).length)}`}
-        isPending={remove.isPending}
-        onConfirm={confirmDelete}
-        onOpenChange={(open) => {
-          if (!open) setPending(null)
-        }}
-      />
+      {details ? (
+        <DetailsPanel
+          model={model}
+          relations={relations}
+          indexes={model.indexes.map((index) => index.attribute)}
+          attributes={model.attributes.filter((attribute) => !indexAttributes.has(attribute))}
+          annotations={model.annotations}
+          link={studioLink}
+          footer={
+            <Link
+              className="inline-flex items-center gap-1 font-semibold text-accent-text hover:underline"
+              to="/source"
+              search={{ focus: model.name }}
+            >
+              Open in models.py <LuArrowRight size={13} />
+            </Link>
+          }
+        />
+      ) : null}
     </section>
   )
 }

@@ -1,6 +1,7 @@
 // The Monaco build Studio ships: the editor core, the features the editors use and Python's
 // grammar, bundled by Vite. Nothing is fetched from a CDN, so Studio works offline.
 import { loader } from '@monaco-editor/react'
+import type { Theme } from 'er-chart-react'
 // oxlint-disable-next-line import/no-namespace -- the React wrapper takes the whole Monaco API object
 import * as monacoApi from 'monaco-editor/editor/editor.api.js'
 import {
@@ -13,16 +14,24 @@ import {
   Range,
   Uri,
 } from 'monaco-editor/editor/editor.api.js'
-// oxlint-disable-next-line import/default -- Vite's `?worker` module has a default export the resolver cannot see
-import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker'
 // oxlint-disable-next-line import/no-unassigned-import -- registers Python, whose grammar loads with the first .py model
 import 'monaco-editor/languages/definitions/python/register.js'
 
 // oxlint-disable-next-line import/no-unassigned-import -- registers the editor features for their side effects
 import './monaco-features.js'
-import type { Theme } from '../../lib/index.js'
+// oxlint-disable-next-line import/default -- Vite's `?worker` module has a default export the resolver cannot see
+import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker'
 
-const monaco = { editor, languages, KeyCode, KeyMod, MarkerSeverity, Position, Range, Uri }
+const monaco = {
+  editor,
+  languages,
+  KeyCode,
+  KeyMod,
+  MarkerSeverity,
+  Position,
+  Range,
+  Uri,
+} as const
 
 /** The language of a `models.py`, as Monaco's own Python grammar registers it. */
 export const PYTHON_LANGUAGE_ID = 'python'
@@ -235,16 +244,20 @@ function themeData(theme: Theme): editor.IStandaloneThemeData {
   }
 }
 
+/** The name Monaco knows Studio's theme by. */
 export function themeName(theme: Theme) {
   return theme === 'dark' ? 'djangoer-dark' : 'djangoer-light'
 }
 
+// oxlint-disable-next-line custom/require-as-const -- the one piece of state of the module: whether its setup has run
 const state = { ready: false }
 
 /** Registers the worker and the themes; safe to call repeatedly. */
 export function setupMonaco() {
   if (state.ready) return monaco
+  // oxlint-disable-next-line custom/no-property-assignment -- a flag of the module: the setup runs once
   state.ready = true
+  // oxlint-disable-next-line custom/no-property-assignment -- how Monaco is told where its worker is
   globalThis.MonacoEnvironment = { getWorker: () => new EditorWorker() }
   loader.config({ monaco: monacoApi })
   editor.defineTheme(themeName('light'), themeData('light'))

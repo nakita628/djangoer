@@ -79,8 +79,32 @@ select = [
   "PLE", # pylint errors
   "PLW", # pylint warnings
   "RUF", # ruff-specific
+  "ASYNC", # blocking calls in async functions
+  # The functions over these limits when the limits came carry a `noqa` on their `def`: they can
+  # only get shorter.
+  "C90", # mccabe: a function a reader can hold in their head
+  "PLR", # pylint refactor: branches, returns, statements, arguments
+  "FBT", # a boolean argument is passed by name
+  "DJ", # Django
+  "FAST", # FastAPI
+  "FA", # annotations a supported Python can read
+  "FLY", # f-strings over join
+  "G", # logging format
+  "LOG", # logging
+  "INT", # gettext
+  "PYI", # type hints
+  "Q", # quotes
+  "RSE", # raise
+  "SLOT", # __slots__
+  "T10", # debugger
+  "YTT", # sys.version misuse
+  "EXE", # shebangs
 ]
 ignore = [
+  # A length of 2 or a status of 404 says what it is where it is compared.
+  "PLR2004",
+  # A path parameter is read by the dependency that turns it into a model (`Model` in handlers/db.py).
+  "FAST003",
   # The formatter owns line length.
   "E501",
   # zip(strict=) needs no check where both sides are built together.
@@ -110,6 +134,8 @@ builtins-ignorelist = ["input"]
 [tool.ruff.lint.per-file-ignores]
 # Tests assert, build SQL for the database under test and name fixtures after what they give.
 "packages/djangoer/tests/**" = [
+  "DJ",
+  "FBT",
   "S101",
   "S105",
   "S310",

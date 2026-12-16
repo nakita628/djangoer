@@ -7,6 +7,7 @@ import type { editor } from 'monaco-editor/editor/editor.api.js'
 // The providers are registered once for the language; they read whichever editor is mounted.
 export const registry: { available: boolean } = { available: false }
 
+/** The editor's range between two offsets of the text. */
 export function toRange(
   model: editor.ITextModel,
   offsets: { readonly start: number; readonly end: number },
@@ -16,6 +17,7 @@ export function toRange(
   return new Range(start.lineNumber, start.column, end.lineNumber, end.column)
 }
 
+/** The range of the word being typed at a position: what a completion replaces. */
 export function wordRange(
   model: editor.ITextModel,
   position: { readonly lineNumber: number; readonly column: number },

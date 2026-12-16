@@ -77,7 +77,7 @@ def _print(text: str) -> None:
     print(text, flush=True)
 
 
-def serve(options: argparse.Namespace, *, write=_print) -> None:
+def serve(options: argparse.Namespace, *, write=_print) -> None:  # noqa: C901
     """Serve Studio until interrupted. Django's settings must be configured."""
     import django
     from django.apps import apps
@@ -188,6 +188,13 @@ def add_export_arguments(parser: argparse.ArgumentParser) -> None:
         action="store_false",
         help="leave the enums out of the SVG and PNG diagram (the docs list every value)",
     )
+    parser.add_argument(
+        "--wire-style",
+        choices=("curved", "orthogonal"),
+        default="curved",
+        help="how the wires of the SVG and PNG diagram run: from field to field in a curve, or "
+        "along the grid and round the cards (default: curved)",
+    )
 
 
 def _count(text: str) -> int:
@@ -237,7 +244,11 @@ def write_er(options: argparse.Namespace) -> int:
     for output in options.output:
         target = Path(output)
         rendered = export.render_er(
-            schema, target.suffix, enum_rows=enum_rows(options), enums=options.enums
+            schema,
+            target.suffix,
+            enum_rows=enum_rows(options),
+            enums=options.enums,
+            wire_style=options.wire_style,
         )
         match rendered:
             case Success(content):
@@ -270,7 +281,11 @@ def write_docs(options: argparse.Namespace) -> int:
     directory = Path(options.output)
     directory.mkdir(parents=True, exist_ok=True)
     files = export.render_docs(
-        options.database, schema, enum_rows=enum_rows(options), enums=options.enums
+        options.database,
+        schema,
+        enum_rows=enum_rows(options),
+        enums=options.enums,
+        wire_style=options.wire_style,
     )
     for name, content in files.items():
         target = directory / name
@@ -286,7 +301,7 @@ def write_docs(options: argparse.Namespace) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:  # noqa: PLR0911
     parser = argparse.ArgumentParser(
         prog="djangoer", description="A Studio for your Django models and their data."
     )

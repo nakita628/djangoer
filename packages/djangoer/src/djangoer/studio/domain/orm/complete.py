@@ -114,7 +114,7 @@ def scan(prefix: str) -> Cursor:
     return Cursor(prefix, stack, string_start)
 
 
-def expression_before(text: str, end: int) -> str:
+def expression_before(text: str, end: int) -> str:  # noqa: C901, PLR0912
     """The expression that ends at `end`: names, dots and whole bracket groups, read backwards."""
     index = end
     while index > 0:
@@ -276,7 +276,7 @@ def _object_items(obj: Any) -> list[dict[str, Any]]:
     return items
 
 
-def _member_items(kind: Kind | None) -> list[dict[str, Any]]:
+def _member_items(kind: Kind | None) -> list[dict[str, Any]]:  # noqa: PLR0911
     if kind is None:
         return []
     if kind.kind == "object":
@@ -490,7 +490,7 @@ def _model_summary(model: type[models.Model]) -> str:
     return "\n".join(lines)
 
 
-def _describe_member(kind: Kind | None, name: str) -> tuple[str | None, str | None]:
+def _describe_member(kind: Kind | None, name: str) -> tuple[str | None, str | None]:  # noqa: C901, PLR0911
     """(detail, documentation) of `name` on something of this kind."""
     if kind is None:
         return None, None
@@ -602,7 +602,7 @@ def _markdown(detail_text: str | None, documentation: str | None) -> str | None:
     return "\n\n".join(parts)
 
 
-def hover(input: QueryAt):
+def hover(input: QueryAt):  # noqa: C901, PLR0915
     """`ClientHover`: the name under the cursor, described from the whole query's syntax tree."""
     text, offset = input.query, input.offset
     empty = {"contents": None, "range": None}
@@ -632,7 +632,7 @@ def hover(input: QueryAt):
                 return callee.model
         return None
 
-    def walk(node: ast.AST, context: type[models.Model] | None) -> None:
+    def walk(node: ast.AST, context: type[models.Model] | None) -> None:  # noqa: C901, PLR0912
         if isinstance(node, ast.Assign):
             walk(node.value, context)
             for target in node.targets:
@@ -691,7 +691,7 @@ def hover(input: QueryAt):
     return {"contents": _markdown(*best[2]), "range": best[1]}
 
 
-def signature(input: QueryAt):
+def signature(input: QueryAt):  # noqa: C901
     """`ClientSignatureHelp` for the call the cursor is inside."""
     text, offset = input.query, input.offset
     empty = {"signatures": [], "activeSignature": 0, "activeParameter": 0}
