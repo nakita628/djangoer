@@ -13,8 +13,8 @@ test('the schema page draws every model of the project', async ({ page }) => {
 test('the sidebar groups the models by app', async ({ page }) => {
   await page.goto('/')
   const sidebar = page.locator('aside, nav').first()
-  await expect(sidebar.getByText('blog', { exact: true })).toBeVisible()
-  await expect(sidebar.getByText('auth', { exact: true })).toBeVisible()
+  await expect(sidebar.getByText('Models · blog', { exact: true })).toBeVisible()
+  await expect(sidebar.getByText('Models · auth', { exact: true })).toBeVisible()
 })
 
 test('a model page lists its rows', async ({ page }) => {

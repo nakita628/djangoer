@@ -2,6 +2,15 @@ packages:
   - packages/studio
 allowBuilds:
   esbuild: true
+# The er-kit packages Studio's client stands on, adopted as they came out. Exact versions, so a
+# later release waits out the age gate.
+minimumReleaseAgeExclude:
+  - er-chart@0.2.0
+  - er-chart-react@0.3.0
+  - er-data-react@0.2.0
+  - er-sql@0.1.1
+  - er-sql-react@0.1.1
+  - er-studio-react@0.1.3
 overrides:
   # The same types without Adobe's Spectrum design system behind them (see hekireki).
   '@react-types/color': 3.1.4

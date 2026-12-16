@@ -3,7 +3,7 @@ import type { OnMount } from '@monaco-editor/react'
 import type { editor as MonacoEditor } from 'monaco-editor/editor/editor.api.js'
 import { useEffect, useRef } from 'react'
 
-import { useUiStore } from '../../lib/index.js'
+import { useUiStore } from '../../lib/store.js'
 import {
   EDITOR_OPTIONS,
   refuseTextSubstitutions,

@@ -1,15 +1,11 @@
 import subprocess
 import sys
 
-from returns.result import Success
-
 from djangoer import cli
-from djangoer.studio.domain import export
 
 
-def test_a_png_is_written_and_the_files_after_it_too(tmp_path, monkeypatch):
-    # resvg-py is an extra: any bytes stand for the picture, which are no text to count.
-    monkeypatch.setattr(export, "png", lambda _document: Success(b"\x89PNG\r\n\x1a\n"))
+def test_a_png_is_written_and_the_files_after_it_too(tmp_path):
+    # A picture is bytes, which are no text to count against Mermaid's limit.
     png, md = tmp_path / "er.png", tmp_path / "er.md"
     assert cli.main(["er", "-o", str(png), "-o", str(md)]) == 0
     assert png.read_bytes().startswith(b"\x89PNG")

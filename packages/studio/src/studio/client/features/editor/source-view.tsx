@@ -2,6 +2,7 @@ import { Button, Tabs, toast } from '@heroui/react'
 import { Editor } from '@monaco-editor/react'
 import type { OnMount } from '@monaco-editor/react'
 import { useQuery } from '@tanstack/react-query'
+import { copyText, SchemaErrorStatus, SplitPane, useDebounced } from 'er-studio-react'
 import { parseResponse } from 'hono/client'
 import type { InferResponseType } from 'hono/client'
 import type { editor as MonacoEditor } from 'monaco-editor/editor/editor.api.js'
@@ -10,13 +11,9 @@ import { LuCopy, LuRotateCcw, LuSave } from 'react-icons/lu'
 
 import { client as api } from '../../api/index.js'
 import type { client } from '../../api/index.js'
-import { SchemaErrorStatus } from '../../components/schema-error-status.js'
-import { SplitPane } from '../../components/split-pane.js'
-import { useCopy } from '../../hooks/copy.js'
-import { useDebounced } from '../../hooks/debounce.js'
 import { getSchemaKey, usePutSchemaFiles } from '../../hooks/index.js'
-import { useUiStore } from '../../lib/index.js'
 import { problemMessage } from '../../lib/problem.js'
+import { useUiStore } from '../../lib/store.js'
 import { hasText } from '../../lib/text.js'
 import { SchemaCanvas } from '../schema/schema-view.js'
 import {
@@ -180,7 +177,6 @@ export function SourceView({
 
   const [chosenPath, setChosenPath] = useState<string | null>(null)
   const [cursorLine, setCursorLine] = useState(1)
-  const { copied, copy } = useCopy()
   const [drafts, setDrafts] = useState<{ readonly [key: string]: Draft }>({})
   // The text of the last save of each file: until the server has read it back, the file on
   // disk and the editor differ, and that is not an unsaved change.
@@ -363,11 +359,11 @@ export function SourceView({
           className="shrink-0"
           variant="ghost"
           onPress={() => {
-            copy(text)
+            copyText(text, file.path)
           }}
         >
           <LuCopy size={15} />
-          {copied ? 'Copied' : 'Copy'}
+          Copy
         </Button>
       </header>
       {snapshot.files.length > 1 ? (

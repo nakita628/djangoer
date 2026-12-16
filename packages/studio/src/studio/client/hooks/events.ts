@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 
-import { useUiStore } from '../lib/index.js'
+import { useUiStore } from '../lib/store.js'
 import { getClientKey, getDbKey, getDocsQueryKey, getSchemaQueryKey } from './index.js'
 
 /**

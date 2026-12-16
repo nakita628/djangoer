@@ -1,27 +1,66 @@
 import { Button, Kbd, Tooltip } from '@heroui/react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
+import { ConfirmDialog } from 'er-data-react'
+import {
+  CopyButton,
+  copyText,
+  DiagnosticsList,
+  ResultPane,
+  SplitPane,
+  touchedHighlight,
+  useDebounced,
+} from 'er-studio-react'
+import type { SentStatement } from 'er-studio-react'
 import type { editor as MonacoEditor } from 'monaco-editor/editor/editor.api.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LuCopy, LuPlay, LuWandSparkles } from 'react-icons/lu'
 
-import { ConfirmDialog } from '../../components/confirm-dialog.js'
-import { DiagnosticsList } from '../../components/diagnostics-list.js'
-import { SplitPane } from '../../components/split-pane.js'
-import { useCopy } from '../../hooks/copy.js'
-import { useDebounced } from '../../hooks/debounce.js'
 import { useClient, useDb, usePostClientRun, useSchema } from '../../hooks/index.js'
+import { problemMessage } from '../../lib/problem.js'
+import { useUiStore } from '../../lib/store.js'
 import { SchemaCanvas } from '../schema/schema-view.js'
 import { ClientEditor } from './client-editor.js'
 import { readAnalysis, useClientAnalysis, useClientPreview, useTypeCheck } from './queries.js'
-import { ResultPane } from './result-pane.js'
-import { touchedHighlight } from './touched.js'
 
 // How the page is shared out: the editor above its result and SQL, and the schema the whole
 // height of the other side, to be looked at while the call is written.
 const PANES_KEY = 'djangoer-studio:client-panes'
 const EDITOR_KEY = 'djangoer-studio:client-editor-height'
 const ANALYZE_DEBOUNCE_MS = 250
+
+/** What a run or a preview came back with, as er-studio-react's result pane reads it. */
+function sent<Run extends { readonly queries: readonly SentStatement[] }>(data: Run) {
+  return { ...data, statements: data.queries }
+}
+
+/** Whether a bound value is one the SQL page's link carries: text, a number, a boolean or NULL. */
+function isBindable(value: unknown): value is string | number | boolean | null {
+  return value === null || ['string', 'number', 'boolean'].includes(typeof value)
+}
+
+/**
+ * What is going on with the text, in the editor's status bar: being read, being checked, and
+ * what was found. The run says how it is going in the result pane.
+ */
+function editorState(text: {
+  readonly empty: boolean
+  readonly failed: boolean
+  readonly analyzing: boolean
+  readonly checking: boolean
+  readonly problems: number
+}) {
+  if (text.empty) return ''
+  if (text.failed) return 'The analysis failed.'
+  if (text.analyzing) return 'Analyzing…'
+  if (text.checking) return 'Checking…'
+  if (text.problems === 0) return 'No problems'
+  return `${text.problems} ${text.problems === 1 ? 'problem' : 'problems'}`
+}
+
+function copyButton(text: string, what: string) {
+  return <CopyButton text={text} what={what} />
+}
 
 /**
  * The Django ORM page: a query typed as the application would write it, run against the
@@ -41,7 +80,7 @@ export function ClientView({ initialQuery = '' }: { readonly initialQuery?: stri
     null,
   )
   const [editor, setEditor] = useState<MonacoEditor.IStandaloneCodeEditor | null>(null)
-  const { copied, copy } = useCopy()
+  const theme = useUiStore((s) => s.theme)
 
   const settled = useDebounced(query, ANALYZE_DEBOUNCE_MS)
   const analysis = useClientAnalysis(settled)
@@ -68,7 +107,7 @@ export function ClientView({ initialQuery = '' }: { readonly initialQuery?: stri
       onSuccess: () => queryClient.invalidateQueries({ queryKey: ['db', '/db/rows/:modelName'] }),
     },
   })
-  const result = run.data ?? null
+  const result = useMemo(() => (run.data === undefined ? null : sent(run.data)), [run.data])
 
   // The SQL tab shows what the call in the editor sends, kept up to date whichever tab is open:
   // what it sent, when it has run as it stands; otherwise what a read sends, from running the
@@ -89,20 +128,13 @@ export function ClientView({ initialQuery = '' }: { readonly initialQuery?: stri
             : null
       : 'The Django ORM is not available.'
   const preview = useClientPreview(settled, !ran && !checking && sqlNote === null)
-  // What is going on with the text, in the editor's status bar: being read, being checked, and
-  // what was found. The run says how it is going in the result pane.
-  const state =
-    query.trim() === ''
-      ? ''
-      : analysis.isError
-        ? 'The analysis failed.'
-        : stale || analysis.isFetching
-          ? 'Analyzing…'
-          : typeCheck.isFetching
-            ? 'Checking…'
-            : problems
-              ? `${markers.length} ${markers.length === 1 ? 'problem' : 'problems'}`
-              : 'No problems'
+  const state = editorState({
+    empty: query.trim() === '',
+    failed: analysis.isError,
+    analyzing: stale || analysis.isFetching,
+    checking: typeCheck.isFetching,
+    problems: markers.length,
+  })
 
   const touched = useMemo(
     () =>
@@ -203,12 +235,12 @@ export function ClientView({ initialQuery = '' }: { readonly initialQuery?: stri
       onTab={setTab}
       result={result}
       running={run.isPending}
-      error={run.isError ? run.error : null}
+      error={run.isError ? problemMessage(run.error) : null}
       asJson={asJson}
       onAsJson={setAsJson}
       sql={{
-        data: ran ? result : (preview.data ?? null),
-        error: ran || !preview.isError ? null : preview.error,
+        data: ran ? result : preview.data === undefined ? null : sent(preview.data),
+        error: ran || !preview.isError ? null : problemMessage(preview.error),
         note: ran ? null : sqlNote,
         stale: !ran && problems,
         updating: !ran && (checking || preview.isFetching),
@@ -216,13 +248,16 @@ export function ClientView({ initialQuery = '' }: { readonly initialQuery?: stri
       asSent={asSent}
       onAsSent={setAsSent}
       dialect={database?.dialect ?? null}
+      copy={copyButton}
+      theme={theme}
+      empty="Run the query to see what it returns."
       // The SQL page opens the statement the way it is shown here, with the values it was bound with.
       onOpen={(statement) => {
         void navigate({
           to: '/sql',
           search: {
-            sql: asSent ? statement.sql : statement.formatted,
-            params: [...statement.params],
+            sql: asSent ? statement.sql : (statement.formatted ?? statement.sql),
+            params: statement.params.filter(isBindable),
           },
         })
       }}
@@ -279,11 +314,11 @@ export function ClientView({ initialQuery = '' }: { readonly initialQuery?: stri
         <Button
           variant="ghost"
           onPress={() => {
-            copy(query)
+            copyText(query, 'Query')
           }}
         >
           <LuCopy size={15} />
-          {copied ? 'Copied' : 'Copy'}
+          Copy
         </Button>
         <Button
           variant="primary"

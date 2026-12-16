@@ -1,10 +1,10 @@
 import { Button } from '@heroui/react'
+import { copyText } from 'er-studio-react'
 import type { InferResponseType } from 'hono/client'
 import { LuCopy } from 'react-icons/lu'
 
 import type { client } from '../../api/index.js'
 import { CodeBlock } from '../../components/code-block.js'
-import { copyText } from '../../hooks/copy.js'
 
 type Analysis = InferResponseType<typeof client.db.analyze.$post, 200>
 

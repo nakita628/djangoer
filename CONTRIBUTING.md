@@ -5,11 +5,11 @@ does and how to use it is in [README.md](README.md).
 
 ## The repository
 
-| Path                | What it is                                                                                                         |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `packages/djangoer` | The Python package: the CLI, the Studio server and its API. Pure Python: FastAPI, Pydantic and returns over Django |
-| `packages/studio`   | The Studio client: React, TanStack Router, Monaco. Built into `packages/djangoer/src/djangoer/studio/static`       |
-| `examples/blog`     | A Django project to open Studio on                                                                                 |
+| Path                | What it is                                                                                                                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/djangoer` | The Python package: the CLI, the Studio server and its API. Pure Python: FastAPI, Pydantic and returns over Django                                                                                                             |
+| `packages/studio`   | The Studio client: React, TanStack Router, Monaco, and [er-kit](https://github.com/nakita628/er-kit)'s views (the diagram, the data grid, the SQL views, the frame). Built into `packages/djangoer/src/djangoer/studio/static` |
+| `examples/blog`     | A Django project to open Studio on                                                                                                                                                                                             |
 
 Python is managed with [uv](https://docs.astral.sh/uv/) (a workspace), the client with
 [pnpm](https://pnpm.io/).
@@ -121,7 +121,7 @@ The domain, by route:
 | `/api/db`                                              | `domain/database.py`: rows through the ORM, SQL and its plan through the connection; `domain/sqlanalysis.py` reads a statement's tables, columns and row type from its text                                                                                                     |
 | `/api/client`                                          | `domain/orm/`: an ORM query is parsed with `ast`. `infer.py` works out what each expression is (a manager, a queryset, an instance), `analyze.py` the models and fields it touches and its mistakes, `complete.py` what can be typed next, `run.py` runs it and records the SQL |
 | `/api/docs`                                            | `domain/docs.py`: the reference of every model                                                                                                                                                                                                                                  |
-| `/api/export`                                          | `domain/er.py` (Mermaid, DBML), `domain/svg.py` (the diagram, laid out and drawn without a browser), `domain/markdown.py` (the docs); `djangoer er` and `djangoer docs` write the same files                                                                                    |
+| `/api/export`                                          | `domain/er.py` (Mermaid, DBML), `domain/chart.py` (the diagram, drawn by [er-chart](https://pypi.org/project/er-chart/) without a browser), `domain/markdown.py` (the docs); `djangoer er` and `djangoer docs` write the same files                                             |
 | `/api/schema/complete`, `/hover`, `/check`, `/preview` | `domain/source.py`: inference while models.py is edited (jedi); `domain/preview.py`: the schema of the unsaved text, loaded in a process of its own                                                                                                                             |
 
 ## The client's types

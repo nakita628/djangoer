@@ -16,9 +16,8 @@ test('a read opens in the playground, runs, and shows its SQL', async ({ page })
   await tryIt(page, '#model-Post-count')
   await expect.poll(() => editorText(page)).toContain('Post.objects.count()')
   await expect(page.getByText('one value')).toBeVisible()
-  await expect(page.getByRole('region', { name: 'SQL the query sent' })).toContainText(
-    'SELECT COUNT(*)',
-  )
+  await page.getByRole('tab', { name: 'SQL · 1' }).click()
+  await expect(page.getByRole('main')).toContainText('SELECT COUNT(*)')
 })
 
 test('the example replaces what was typed in the playground before', async ({ page }) => {

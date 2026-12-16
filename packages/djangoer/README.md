@@ -24,7 +24,7 @@ djangoer studio            # http://127.0.0.1:5555
 ```
 
 ```bash
-djangoer er -o er.md -o schema.dbml -o er.svg
+djangoer er -o er.md -o schema.dbml -o er.svg   # --wire-style orthogonal for right-angled wires
 djangoer docs -o docs/schema
 ```
 

@@ -17,21 +17,11 @@ const CEILINGS: {
     readonly dependencies?: number
   }
 } = {
-  'src/studio/client/components/data-grid.tsx': { function: 403, file: 688 },
-  'src/studio/client/components/details-panel.tsx': { function: 120 },
-  'src/studio/client/components/fields-table.tsx': { function: 125 },
-  'src/studio/client/components/model-node.tsx': { function: 130 },
-  'src/studio/client/components/result-table.tsx': { function: 140 },
-  'src/studio/client/features/client/client-view.tsx': { function: 293, dependencies: 17 },
-  'src/studio/client/features/client/result-pane.tsx': { function: 169 },
-  'src/studio/client/features/data/model-view.tsx': { function: 377, file: 463, dependencies: 20 },
+  'src/studio/client/features/client/client-view.tsx': { function: 291, dependencies: 17 },
+  'src/studio/client/features/data/model-view.tsx': { function: 214, dependencies: 14 },
   'src/studio/client/features/editor/source-view.tsx': { function: 215, dependencies: 20 },
-  'src/studio/client/features/palette/palette.tsx': { function: 186 },
-  'src/studio/client/features/schema/schema-view.tsx': { function: 215, dependencies: 14 },
-  'src/studio/client/features/sidebar/sidebar.tsx': { function: 147 },
+  'src/studio/client/features/schema/schema-view.tsx': { function: 110 },
   'src/studio/client/features/sql/columns-view.tsx': { function: 125 },
-  'src/studio/client/features/sql/flow-view.tsx': { function: 108 },
-  'src/studio/client/features/sql/sql-editor.tsx': { function: 126 },
   'src/studio/client/features/sql/sql-view.tsx': { function: 266, dependencies: 20 },
 }
 
@@ -773,60 +763,6 @@ export const lint: Lint = {
             ],
           },
         ],
-      },
-    },
-    {
-      // The ER diagram renderer is shared by the generator (PNG output) and the studio client
-      // (export): pure layout and SVG text, with the resvg rasteriser as its only Node-side.
-      files: ['src/diagram/**'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            paths: [
-              { name: 'node:fs', message: 'file I/O belongs in src/file' },
-              { name: 'node:fs/promises', message: 'file I/O belongs in src/file' },
-            ],
-            patterns: [
-              {
-                regex:
-                  '^(\\.\\./)+(bin|cli|core|emit|format|file|generator|helper|utils|studio/client|studio/server)(/.*)?$',
-                message:
-                  'diagram is pure: it only takes the contract types from studio/server/routes',
-                allowTypeImports: true,
-              },
-            ],
-          },
-        ],
-      },
-    },
-    {
-      // The shapes and measures of the ER diagram, shared by the renderer, the generator and
-      // Studio's canvas: they read none of those, so any of them can read these. The constants
-      // may name a shape; the shapes take only React Flow's, for the canvas's nodes and edges.
-      files: ['src/types/**', 'src/constants/**'],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            patterns: [
-              {
-                group: ['../**', '!../types/**'],
-                message:
-                  'types and constants are shared leaves: they import nothing of the project but the types',
-              },
-            ],
-          },
-        ],
-      },
-    },
-    {
-      // A cell editor is focused when the user activates it, not on page load; the rule is
-      // about the latter.
-      files: ['src/studio/client/components/data-grid.tsx'],
-      plugins: ['jsx-a11y'],
-      rules: {
-        'jsx-a11y/no-autofocus': 'off',
       },
     },
     {

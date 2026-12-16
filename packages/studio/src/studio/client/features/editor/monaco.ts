@@ -1,6 +1,7 @@
 // The Monaco build Studio ships: the editor core, the features the editors use and Python's
 // grammar, bundled by Vite. Nothing is fetched from a CDN, so Studio works offline.
 import { loader } from '@monaco-editor/react'
+import type { Theme } from 'er-chart-react'
 // oxlint-disable-next-line import/no-namespace -- the React wrapper takes the whole Monaco API object
 import * as monacoApi from 'monaco-editor/editor/editor.api.js'
 import {
@@ -13,14 +14,13 @@ import {
   Range,
   Uri,
 } from 'monaco-editor/editor/editor.api.js'
-// oxlint-disable-next-line import/default -- Vite's `?worker` module has a default export the resolver cannot see
-import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker'
 // oxlint-disable-next-line import/no-unassigned-import -- registers Python, whose grammar loads with the first .py model
 import 'monaco-editor/languages/definitions/python/register.js'
 
 // oxlint-disable-next-line import/no-unassigned-import -- registers the editor features for their side effects
 import './monaco-features.js'
-import type { Theme } from '../../lib/index.js'
+// oxlint-disable-next-line import/default -- Vite's `?worker` module has a default export the resolver cannot see
+import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker'
 
 const monaco = { editor, languages, KeyCode, KeyMod, MarkerSeverity, Position, Range, Uri }
 

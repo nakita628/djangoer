@@ -23,6 +23,8 @@
                 // Read by the hono-takibi CLI that scripts/generate.ts runs, one per output.
                 "hono-takibi.config.ts",
                 "hono-takibi.hooks.config.ts",
+                // Loaded by index.html, which the build starts from; knip does not read it from there.
+                "src/studio/client/styles.css",
             ],
             "ignoreDependencies": [
                 // Only named in `declare module` (src/studio/client/main.tsx): the router's `Register`
@@ -40,9 +42,6 @@
                 "src/studio/client/hooks/index.ts": ["exports"],
                 // Written by the TanStack Router plugin.
                 "src/studio/client/routeTree.gen.ts": ["types"],
-                // `EDGE_OFFSET` is one grid step today, but it is how far an edge stands off a card, not
-                // the grid: the two are named apart so either can change.
-                "src/constants/diagram.ts": ["duplicates"],
             },
         },
     },

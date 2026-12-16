@@ -6,7 +6,7 @@ test('a statement runs and shows its rows', async ({ page }) => {
   await page.locator('.cm-content').click()
   await page.keyboard.type('select status, count(*) as n from blog_post group by status')
   await page.keyboard.press('Control+Enter')
-  await expect(page.getByText(/3 rows/u)).toBeVisible()
+  await expect(page.getByText(/3 rows · /u)).toBeVisible()
   for (const status of ['draft', 'published', 'archived']) {
     // The first column of a row is its header.
     await expect(page.getByRole('rowheader', { name: status, exact: true })).toBeVisible()
