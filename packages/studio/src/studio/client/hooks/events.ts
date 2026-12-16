@@ -28,6 +28,7 @@ export function useStudioEvents() {
       setConnection('live')
       // The first `ready` arrives with the page's own first fetches; only a later one is news.
       if (seen.ready) refresh()
+      // oxlint-disable-next-line custom/no-property-assignment -- a flag of this subscription, set by its first event
       seen.ready = true
     })
     events.addEventListener('change', refresh)

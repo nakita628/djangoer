@@ -96,7 +96,8 @@ export default defineConfig({
   },
   test: {
     root: import.meta.dirname,
-    include: ['src/**/*.test.ts'],
+    // The client's own tests, and the tests of the lint rules (lint/rules.test.js).
+    include: ['src/**/*.test.ts', 'lint/**/*.test.js'],
     exclude: ['**/node_modules/**'],
   },
 })

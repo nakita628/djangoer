@@ -1,0 +1,24 @@
+{
+  "rules": {
+    "terminology": {
+      "defaultTerms": false,
+      "terms": [
+        "Django",
+        "FastAPI",
+        "Pydantic",
+        "PostgreSQL",
+        "MySQL",
+        "SQLite",
+        "GitHub",
+        "TypeScript",
+        "JavaScript",
+        "Python",
+        "PyPI",
+        "Monaco",
+        "Mermaid",
+        "DBML",
+        "Playwright"
+      ]
+    }
+  }
+}

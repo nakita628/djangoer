@@ -51,6 +51,7 @@
     "hono": "^4.13.18",
     "hono-takibi": "^0.31.0",
     "monaco-editor": "^0.57.0",
+    "oxc-parser": "^0.156.0",
     "react": "^19.3.1",
     "react-aria": "^3.53.1",
     "react-aria-components": "^1.22.1",

@@ -1,3 +1,4 @@
+/** What a page shows for a model or an enum the schema no longer has. */
 export function NotFound({ what, name }: { readonly what: string; readonly name: string }) {
   return (
     <section className="p-6">

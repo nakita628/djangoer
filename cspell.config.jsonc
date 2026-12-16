@@ -1,0 +1,45 @@
+{
+    "$schema": "https://raw.githubusercontent.com/streetsidesoftware/cspell/main/cspell.schema.json",
+    "version": "0.2",
+    // The prose of this repository is written in British English (colour, recognised); the names
+    // it is full of (Django's, SQL functions, the libraries it builds on) live in .cspell/words.txt.
+    "language": "en-GB,en",
+    "dictionaries": [
+        "python",
+        "django",
+        "typescript",
+        "node",
+        "npm",
+        "softwareTerms",
+        "html",
+        "css",
+        "bash",
+        "sql",
+        "project-words",
+    ],
+    "dictionaryDefinitions": [
+        { "name": "project-words", "path": "./.cspell/words.txt", "addWords": true },
+    ],
+    "useGitignore": true,
+    "ignorePaths": [
+        "node_modules",
+        ".venv",
+        "pnpm-lock.yaml",
+        "uv.lock",
+        // What Djangoer writes for the example.
+        "examples/*/docs",
+        // What hono-takibi and the TanStack Router plugin generate, and the document they read.
+        "packages/studio/openapi.json",
+        "packages/studio/src/studio/client/api/app.ts",
+        "packages/studio/src/studio/client/api/index.ts",
+        "packages/studio/src/studio/client/hooks/index.ts",
+        "packages/studio/src/studio/client/routeTree.gen.ts",
+        // The client as it is built into the Python package.
+        "packages/djangoer/src/djangoer/studio/static",
+        "**/*.svg",
+        "**/*.png",
+        "**/*.sqlite3",
+        ".cspell/words.txt",
+    ],
+    "ignoreRegExpList": ["/[0-9a-f]{7,}/g", "Urls", "Base64", "HexValues"],
+}

@@ -190,7 +190,7 @@ def _content_type_of(model: dict[str, Any], object_id: str) -> str | None:
     )
 
 
-def _relations(model: dict[str, Any], schema: dict[str, Any], links: dict[str, str]) -> list[str]:
+def _relations(model: dict[str, Any], schema: dict[str, Any], links: dict[str, str]) -> list[str]:  # noqa: C901, PLR0912
     tables = {entry["name"]: entry for entry in schema["models"]}
 
     def link(name: str) -> str:

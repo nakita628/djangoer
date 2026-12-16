@@ -78,7 +78,7 @@ class Analyzer(ast.NodeVisitor):
         self.diagnostics.append({"message": message, "range": span})
 
     def path(
-        self, model: type[models.Model], text: str, span: dict[str, int], aliased: bool
+        self, model: type[models.Model], text: str, span: dict[str, int], *, aliased: bool
     ) -> None:
         """Touch every field a lookup path names; say so when a part names nothing."""
         parts = [part for part in text.split("__") if part]
@@ -219,7 +219,7 @@ class Analyzer(ast.NodeVisitor):
             else:
                 current = None
 
-    def visit_Call(self, node: ast.Call) -> None:
+    def visit_Call(self, node: ast.Call) -> None:  # noqa: C901, PLR0912
         func = node.func
         receiver: Kind | None = None
         method: str | None = None
@@ -251,7 +251,7 @@ class Analyzer(ast.NodeVisitor):
                 ALIASING_METHODS.intersection(chain_methods(func.value))
             )
             self.context.append((model, aliased))
-            self._arguments(model, method, node, aliased)
+            self._arguments(model, method, node, aliased=aliased)
             for argument in [*node.args, *[keyword.value for keyword in node.keywords]]:
                 self.visit(argument)
             self.context.pop()
@@ -269,29 +269,31 @@ class Analyzer(ast.NodeVisitor):
         if name == "Q":
             for keyword in node.keywords:
                 if keyword.arg is not None:
-                    self.path(model, keyword.arg, self.source.keyword_range(keyword), aliased)
+                    self.path(
+                        model, keyword.arg, self.source.keyword_range(keyword), aliased=aliased
+                    )
         else:
             for argument in node.args:
                 if isinstance(argument, ast.Constant) and isinstance(argument.value, str):
-                    self.path(model, argument.value, self.source.range(argument), aliased)
+                    self.path(model, argument.value, self.source.range(argument), aliased=aliased)
 
-    def _fields(self, model: type[models.Model], node: ast.Call, aliased: bool) -> None:
+    def _fields(self, model: type[models.Model], node: ast.Call, *, aliased: bool) -> None:
         for keyword in node.keywords:
             if keyword.arg is None or keyword.arg == "defaults":
                 continue
-            self.path(model, keyword.arg, self.source.keyword_range(keyword), aliased)
+            self.path(model, keyword.arg, self.source.keyword_range(keyword), aliased=aliased)
 
-    def _arguments(self, model: type[models.Model], method: str, node: ast.Call, aliased: bool):
+    def _arguments(self, model: type[models.Model], method: str, node: ast.Call, *, aliased: bool):
         if method in LOOKUP_METHODS or method in FIELD_METHODS:
-            self._fields(model, node, aliased)
+            self._fields(model, node, aliased=aliased)
         if method in PATH_METHODS:
             for argument in node.args:
                 if isinstance(argument, ast.Constant) and isinstance(argument.value, str):
                     text = argument.value.lstrip("-+")
                     if text and text != "?":
-                        self.path(model, text, self.source.range(argument), aliased)
+                        self.path(model, text, self.source.range(argument), aliased=aliased)
 
-    def _record(self, node: ast.AST) -> None:
+    def _record(self, node: ast.AST) -> None:  # noqa: C901, PLR0912
         """One entry per chain: the model it starts from and the last thing done to it."""
         methods = chain_methods(node)
         root: ast.AST = node

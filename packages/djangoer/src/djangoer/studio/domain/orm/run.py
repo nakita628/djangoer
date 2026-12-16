@@ -56,7 +56,7 @@ class Recorder:
             )
 
 
-def _materialize(value: Any) -> tuple[Any, int | None, bool]:
+def _materialize(value: Any) -> tuple[Any, int | None, bool]:  # noqa: C901
     """A result as JSON, with its row count and whether rows were left out."""
     if isinstance(value, models.Manager):
         value = value.all()

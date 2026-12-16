@@ -27,6 +27,7 @@ export function CodeBlock({
   const tokens: { readonly at: number; readonly text: string; readonly className: string }[] = []
   const put = (text: string, classes: string) => {
     const last = tokens.at(-1)
+    // oxlint-disable-next-line custom/no-array-mutation -- the highlighter hands its tokens to a callback, one at a time
     tokens.push({
       at: last === undefined ? 0 : last.at + last.text.length,
       text,

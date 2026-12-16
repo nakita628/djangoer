@@ -167,6 +167,7 @@ function plural(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`
 }
 
+/** The schema page: every model of the project on one diagram. */
 export function SchemaView({
   schema,
   focus,

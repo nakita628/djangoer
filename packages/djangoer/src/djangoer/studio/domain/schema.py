@@ -327,7 +327,7 @@ def _digits(field: models.Field) -> dict[str, int | None]:
     return {"maxDigits": target.max_digits, "decimalPlaces": target.decimal_places}
 
 
-def _object_field(
+def _object_field(  # noqa: PLR0913
     name: str,
     target: str,
     *,
@@ -612,7 +612,7 @@ def _unique_together_name(model: type[models.Model], columns: list[str], alias: 
         return None
 
 
-def _indexes(model: type[models.Model], alias: str) -> list[dict[str, Any]]:
+def _indexes(model: type[models.Model], alias: str) -> list[dict[str, Any]]:  # noqa: C901
     meta = model._meta
     out = _field_indexes(model, alias)
     for group in meta.unique_together:
@@ -717,7 +717,7 @@ def _primary_key(model: type[models.Model]) -> list[str]:
     return [pk.attname]
 
 
-def build_model(
+def build_model(  # noqa: C901
     model: type[models.Model], known: Names, alias: str, root: Path, enums: dict[str, dict]
 ) -> dict[str, Any]:
     meta = model._meta
@@ -875,7 +875,7 @@ def _abstract_bases(model: type[models.Model]) -> list[dict[str, Any]]:
     return list(reversed(out))
 
 
-def build_relations(
+def build_relations(  # noqa: C901
     model_list: list[type[models.Model]], known: Names, alias: str, enums: dict[str, dict]
 ) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []

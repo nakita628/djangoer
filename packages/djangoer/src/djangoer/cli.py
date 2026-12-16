@@ -77,7 +77,7 @@ def _print(text: str) -> None:
     print(text, flush=True)
 
 
-def serve(options: argparse.Namespace, *, write=_print) -> None:
+def serve(options: argparse.Namespace, *, write=_print) -> None:  # noqa: C901
     """Serve Studio until interrupted. Django's settings must be configured."""
     import django
     from django.apps import apps
@@ -301,7 +301,7 @@ def write_docs(options: argparse.Namespace) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:  # noqa: PLR0911
     parser = argparse.ArgumentParser(
         prog="djangoer", description="A Studio for your Django models and their data."
     )

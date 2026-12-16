@@ -22,7 +22,16 @@ import './monaco-features.js'
 // oxlint-disable-next-line import/default -- Vite's `?worker` module has a default export the resolver cannot see
 import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker'
 
-const monaco = { editor, languages, KeyCode, KeyMod, MarkerSeverity, Position, Range, Uri }
+const monaco = {
+  editor,
+  languages,
+  KeyCode,
+  KeyMod,
+  MarkerSeverity,
+  Position,
+  Range,
+  Uri,
+} as const
 
 /** The language of a `models.py`, as Monaco's own Python grammar registers it. */
 export const PYTHON_LANGUAGE_ID = 'python'
@@ -235,16 +244,20 @@ function themeData(theme: Theme): editor.IStandaloneThemeData {
   }
 }
 
+/** The name Monaco knows Studio's theme by. */
 export function themeName(theme: Theme) {
   return theme === 'dark' ? 'djangoer-dark' : 'djangoer-light'
 }
 
+// oxlint-disable-next-line custom/require-as-const -- the one piece of state of the module: whether its setup has run
 const state = { ready: false }
 
 /** Registers the worker and the themes; safe to call repeatedly. */
 export function setupMonaco() {
   if (state.ready) return monaco
+  // oxlint-disable-next-line custom/no-property-assignment -- a flag of the module: the setup runs once
   state.ready = true
+  // oxlint-disable-next-line custom/no-property-assignment -- how Monaco is told where its worker is
   globalThis.MonacoEnvironment = { getWorker: () => new EditorWorker() }
   loader.config({ monaco: monacoApi })
   editor.defineTheme(themeName('light'), themeData('light'))

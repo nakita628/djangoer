@@ -58,12 +58,17 @@ export const lint: Lint = {
     'src/studio/client/routeTree.gen.ts',
     // An ambient wildcard module (Vite's `?worker`) has to be a script file, which import/unambiguous rejects.
     'src/studio/client/vite-env.d.ts',
+    // The lint rules themselves: plain JS that walks the AST imperatively (lint/rules.test.js
+    // runs them).
+    'lint/**',
   ],
   // Setting `plugins` replaces oxlint's default list — restate the defaults, then add import,
   // and jest for the tests: its rules read `describe` / `it` / `expect` by name, which is how
   // the tests call them through `vite-plus/test` (the vitest plugin only knows them imported
   // from `vitest`).
   plugins: ['typescript', 'unicorn', 'oxc', 'import', 'promise', 'node', 'jsdoc', 'jest'],
+  // Djangoer's own rules (lint/custom.js): what a glob cannot say, read from the code itself.
+  jsPlugins: ['./lint/custom.js'],
   // The repository conventions that a glob cannot express (Effect.gen shape, schema
   // documentation, naming); see lint/custom.js for the rule list.
   options: {
@@ -719,6 +724,35 @@ export const lint: Lint = {
       rules: {
         // Vite never exposes `process` to the browser bundle.
         'no-restricted-globals': ['error', 'process'],
+        // ---- Djangoer's own rules (lint/custom.js and its neighbours, each with its why) ----
+        'custom/no-utils-module': 'error',
+        'custom/no-let': 'error',
+        'custom/no-array-mutation': 'error',
+        'custom/no-property-assignment': 'error',
+        'custom/require-as-const': 'error',
+        'custom/no-escaped-backtick-in-comment': 'error',
+        'custom/no-lookup-in-loop': 'error',
+        'custom/no-accumulator-copy': 'error',
+        'custom/no-invariant-construction': 'error',
+        'custom/require-tsdoc': 'error',
+        'custom/front-no-fetch': 'error',
+        'custom/front-no-interactive-nesting': 'error',
+        'custom/front-hover-only-visibility': 'error',
+        // The features a feature is built on: every page that shows the diagram takes it from
+        // `schema`, the ORM page's editor is set up as the source page's is, and the shell is
+        // the frame around the sidebar and the palette. A route composes the rest.
+        'custom/front-no-cross-feature': [
+          'error',
+          {
+            allow: {
+              client: ['schema', 'editor'],
+              data: ['schema'],
+              editor: ['schema'],
+              shell: ['palette', 'sidebar'],
+              sql: ['schema'],
+            },
+          },
+        ],
         // The automatic JSX runtime does not import React.
         'react/react-in-jsx-scope': 'off',
         // The hooks contract: rules-of-hooks is pedantic, so it does nothing unless named.

@@ -19,7 +19,7 @@ import { QUERY_LANGUAGE_ID } from './query-monarch.js'
 const QUERY_PATH = 'file:///djangoer-studio-query.py'
 
 // A query is Python: four spaces, as every Django project writes it.
-const QUERY_OPTIONS = { ...EDITOR_OPTIONS, tabSize: 4 }
+const QUERY_OPTIONS = { ...EDITOR_OPTIONS, tabSize: 4 } as const
 
 /**
  * The Django ORM editor: Monaco with the grammar of a query, completion, hovers and signature
@@ -56,6 +56,7 @@ export function ClientEditor({
   })
 
   useEffect(() => {
+    // oxlint-disable-next-line custom/no-property-assignment -- the providers are registered once and read this as it stands
     registry.available = available
   }, [available])
 

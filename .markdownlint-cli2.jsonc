@@ -1,0 +1,21 @@
+{
+    // Markdown of the repository: the README, CONTRIBUTING, the issue and PR templates. What
+    // Djangoer writes (the example's docs) is generated, not written, and is not linted here.
+    "config": {
+        "default": true,
+        // oxfmt lays the text out; line length and the table shape are its call, not this linter's.
+        "MD013": false,
+        // A heading is repeated on purpose where two sections mirror each other.
+        "MD024": { "siblings_only": true },
+        // The PR template opens with a section, under the title GitHub gives the pull request.
+        "MD041": false,
+    },
+    "globs": ["**/*.md"],
+    "ignores": [
+        "**/node_modules/**",
+        "**/.venv/**",
+        "examples/*/docs/**",
+        "packages/studio/e2e/.workspace/**",
+        "packages/studio/e2e/.results/**",
+    ],
+}

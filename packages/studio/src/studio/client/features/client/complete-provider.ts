@@ -2,8 +2,8 @@ import { parseResponse } from 'hono/client'
 import { languages } from 'monaco-editor/editor/editor.api.js'
 
 import { client as api } from '../../api/index.js'
+import { completionKindOf } from '../editor/kinds.js'
 import { registry, wordRange } from './editor-state.js'
-import { completionKindOf } from './kinds.js'
 
 // What each completion item was asked about, for the detail lookup when it is highlighted.
 const asked = new WeakMap<
