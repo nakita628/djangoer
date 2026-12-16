@@ -20,4 +20,4 @@ djangoer docs -o docs/schema                    # Markdown docs
 
 ## License
 
-MIT
+Distributed under the MIT License. See [LICENSE](https://github.com/nakita628/djangoer?tab=MIT-1-ov-file) for more information.
